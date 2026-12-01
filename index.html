@@ -813,7 +813,7 @@
       <input type="range" id="boost" min="0" max="100" step="1" aria-label="Faint detail boost">
       <label class="dustlbl" title="Show or hide your own photos (Gallery and My images) on the sky"><input type="checkbox" id="photosOn"> Photos</label>
       <span id="photoNav" class="photonav" hidden><button type="button" id="phPrev" title="Previous photo of this field">◀</button><span id="phLbl"></span><button type="button" id="phNext" title="Next photo of this field">▶</button><button type="button" id="phAll" title="Show all photos of this field on top of each other">all</button></span>
-      <label class="dustlbl" title="Glow of interstellar dust (IRAS 100 µm). Dark nebulae are dust clouds: they show up bright here, so you can see their shape and extent. Turns on by itself for dark nebulae."><input type="checkbox" id="dustOn"> Dust</label>
+      <label class="dustlbl" title="Glow of interstellar dust (IRAS 100 µm). Dark nebulae are dust clouds: they show up bright here, so you can see their shape and extent. Turns on by itself for dark nebulae; switching it by hand applies to this target only."><input type="checkbox" id="dustOn"> Dust</label>
       <button type="button" id="measureBtn" class="measurebtn" title="Measure the angle between two points: tap a star or object, then a second one (Esc to stop)">⟷ Measure</button>
     </div>
     <div id="legend"></div>
@@ -1758,6 +1758,7 @@ function setTarget(t, size, label) {
   if (aladin) aladin.gotoRaDec(t.ra, t.dec);
   renderTarget(); drawTarget(); fitView(); drawFrames(); renderRigStats(); drawAltChart(); rerenderWeather(); updateHud();
   if (state.survey === 'auto') applySurvey();
+  if (state.dust !== 'auto') { state.dust = 'auto'; saveStore(); }   // the Dust switch is for this target only: a new target goes back to automatic
   applyDust();
   markLoaded();
 }
@@ -2228,10 +2229,18 @@ function renderSite() {
   }
   if (Number.isFinite(L.rh)) cells.push(`<div>Humidity<div class="sv">${f1(L.rh, ' %', 0)}</div>${spark(H, 'rh', '#3fb950')}</div>`);
   if (Number.isFinite(L.out)) cells.push(`<div>Heater power<div class="sv">${f1(L.out, ' %', 0)}</div>${Number.isFinite(L.sp) ? `<span class="note">set point ${f1(L.sp, ' °C')}</span>` : ''}${spark(H, 'out', '#e5534b')}</div>`);
-  if (Number.isFinite(L.sky)) {   // IR sky temperature: far below ambient = clear, near ambient = cloud/haze
-    const dlt = Number.isFinite(L.t) ? L.sky - L.t : NaN;
-    const word = !Number.isFinite(dlt) ? '' : dlt < -18 ? '<span class="tag good">clear</span>' : dlt < -10 ? '<span class="tag warn">some haze or thin cloud</span>' : '<span class="tag bad">cloudy</span>';
-    cells.push(`<div>Sky temperature<div class="sv">${f1(L.sky, ' °C')}</div><span class="note">${Number.isFinite(dlt) ? `${dlt.toFixed(1)} °C vs air ` : ''}${word}</span>${spark(H, 'sky', '#b392f0')}</div>`);
+  if (Number.isFinite(L.sky)) {   // IR sky temperature: far below the air temperature = clear, close to it = cloud/haze
+    // the air temperature to compare with: the station's own sensor, else the difference the station sent (skyd),
+    // else the forecast for this hour; with none of these, a rough guess from the sky temperature alone
+    let dlt = NaN, ref = '';
+    if (Number.isFinite(L.skyd)) { dlt = L.skyd; ref = 'vs air (station)'; }
+    else if (Number.isFinite(L.t)) { dlt = L.sky - L.t; ref = 'vs air'; }
+    else if (wxLast) {
+      try { const ta = hourlyLookup(wxLast[0])('temperature_2m', Math.floor(L.ts / 3600e3) * 3600e3); if (Number.isFinite(ta)) { dlt = L.sky - ta; ref = 'vs forecast air (no air sensor reading)'; } } catch {}
+    }
+    const word = Number.isFinite(dlt) ? (dlt < -18 ? '<span class="tag good">clear</span>' : dlt < -10 ? '<span class="tag warn">some haze or thin cloud</span>' : '<span class="tag bad">cloudy</span>')
+      : L.sky < -15 ? '<span class="tag good">probably clear</span>' : L.sky < 0 ? '<span class="tag warn">haze or thin cloud?</span>' : '<span class="tag bad">probably cloudy</span>';
+    cells.push(`<div>Sky temperature<div class="sv">${f1(L.sky, ' °C')}</div><span class="note">${Number.isFinite(dlt) ? `${dlt.toFixed(1)} °C ${ref} ` : '(no air temperature to compare) '}</span>${word}${spark(H, 'sky', '#b392f0')}</div>`);
   }
   if (Number.isFinite(L.wind)) {
     const c = siteShared ? null : siteWindCmp, mast = +curFeed()?.mast || 2, word = !c ? '' : c.ratio >= 1.3 ? '<span class="tag warn">stronger than forecast</span>' : c.ratio <= 0.75 ? '<span class="tag good">calmer than forecast</span>' : '<span class="tag good">as forecast</span>';
