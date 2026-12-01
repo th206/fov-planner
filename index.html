@@ -447,7 +447,7 @@
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-01</p>
+        <p class="note" id="appVersion">Version 2026-12-01b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -648,6 +648,7 @@
         <div class="row">
           <select id="placeSel" aria-label="Saved places" style="flex:1;min-width:0"></select>
           <button type="button" class="icon ghost" id="placeSave" title="Add this place to your list">+ Save place</button>
+          <button type="button" class="icon ghost" id="placeRen" title="Rename this place" hidden>✎</button>
           <button type="button" class="icon ghost" id="placeDel" title="Remove this place from your list" hidden>✕</button>
         </div>
         <div class="row">
@@ -3933,7 +3934,7 @@ function renderLoc() {
   const cur = state.places.findIndex((p) => distKm(p.lat, p.lon, s.lat, s.lon) < 1);
   $('#placeSel').innerHTML = (cur < 0 ? '<option value="">Saved places…</option>' : '') + state.places.map((p, i) =>
     `<option value="${i}" ${i === cur ? 'selected' : ''}>${sameSite(p, d) ? '★ ' : ''}${esc(p.name || `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}`)}</option>`).join('');
-  $('#placeDel').hidden = cur < 0; $('#placeSave').hidden = cur >= 0;
+  $('#placeDel').hidden = cur < 0; $('#placeRen').hidden = cur < 0; $('#placeSave').hidden = cur >= 0;
 }
 $('#placeSel').addEventListener('change', (e) => {
   const p = state.places[+e.target.value]; if (!p || e.target.value === '') return;
@@ -3943,6 +3944,14 @@ $('#placeSave').addEventListener('click', () => {
   const s = state.site, name = prompt('Name for this place:', s.name || ''); if (name == null) return;
   state.places.push({ name: name.trim() || s.name || `${s.lat.toFixed(2)}, ${s.lon.toFixed(2)}`, lat: s.lat, lon: s.lon, tz: s.tz });
   state.site.name = state.places.at(-1).name; saveStore(); renderLoc(); locMsg('Saved to your places.'); setTimeout(() => locMsg(''), 2500);
+});
+$('#placeRen').addEventListener('click', () => {   // the automatic name is only the district (e.g. a whole municipality): call it what you like
+  const s = state.site, near = (p) => p && distKm(p.lat, p.lon, s.lat, s.lon) < 1, p = state.places.find(near); if (!p) return;
+  const name = prompt('Name for this place:', p.name || ''); if (name == null || !name.trim()) return;
+  const n = name.trim().slice(0, 60);
+  p.name = n; s.name = n; if (near(state.defaultSite)) state.defaultSite.name = n;
+  for (const f of state.siteFeeds || []) if (near(f.place)) { f.place.name = n; if (f.public) feedConfig(f).catch(() => {}); }
+  saveStore(); renderLoc(); siteFeedRender();
 });
 $('#placeDel').addEventListener('click', () => {
   const s = state.site, i = state.places.findIndex((p) => distKm(p.lat, p.lon, s.lat, s.lon) < 1); if (i < 0) return;
