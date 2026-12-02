@@ -447,7 +447,7 @@
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-01b</p>
+        <p class="note" id="appVersion">Version 2026-12-02</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -632,6 +632,23 @@
       <h2><span id="siteTitle">At your site now</span> <span class="note" id="siteAge" style="text-transform:none;letter-spacing:0"></span> <button class="icon ghost" id="siteReload" title="Refresh">↻</button></h2>
       <div id="siteWho" class="note" hidden></div>
       <div id="siteNow" class="note"></div>
+    </section>
+
+    <section data-tab="sky" class="card" id="satCard">
+      <details id="satDet"><summary class="cometsum"><h2 style="margin:0;display:inline">☁ Clouds now <span class="note" id="satWhen" style="text-transform:none;letter-spacing:0">· satellite</span></h2></summary>
+        <div class="row" style="margin:8px 0 6px;gap:6px;flex-wrap:wrap">
+          <select id="satLayer"><option value="clm">Cloud mask (white = cloud)</option><option value="ir108">Infrared 10.8 µm (bright = cold cloud tops)</option><option value="rgb_dust">Dust RGB (dust shows pink/magenta)</option></select>
+          <select id="satSpan"><option value="250">±250 km</option><option value="500" selected>±500 km</option><option value="1000">±1000 km</option></select>
+          <button type="button" class="icon ghost" id="satPlay" title="Play the last 2 hours">▶ 2 h</button>
+        </div>
+        <div id="satBox" style="position:relative;max-width:420px;aspect-ratio:1;background:#0b0f1a;border:1px solid var(--line);border-radius:8px;overflow:hidden">
+          <img id="satImg" alt="Satellite cloud image around your site" style="width:100%;height:100%;display:block;object-fit:fill">
+          <div style="position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border:2px solid #ff4d4d;border-radius:50%;box-shadow:0 0 0 1px #000"></div>
+          <div id="satStamp" style="position:absolute;left:6px;bottom:6px;font:600 11px system-ui;color:#fff;background:#000a;padding:2px 6px;border-radius:4px"></div>
+        </div>
+        <div class="note" id="satNote" style="margin-top:6px"></div>
+        <div class="note" style="margin-top:4px">The red ring is your site. Geostationary weather satellite, updated every 15 minutes (about 20 minutes behind). The cloud mask can miss thin high cloud (the infrared view shows it as faint grey) and is unreliable for about an hour around sunset and sunrise. Imagery: <a href="https://view.eumetsat.int" target="_blank" rel="noopener">EUMETSAT EUMETView</a>.</div>
+      </details>
     </section>
 
     <section data-tab="sky" class="card">
@@ -3960,6 +3977,7 @@ $('#placeDel').addEventListener('click', () => {
 });
 function siteChanged(debounced) {
   try { siteFeedRender(); loadSite(); } catch {}   // the station card follows the place
+  try { satRender(); } catch {}
   clearTimeout(siteChanged.t); siteChanged.t = setTimeout(updateSky, debounced ? 800 : 0);
   scheduleTonight(); renderMoon();
   renderLoc(); hzRender(); drawAltChart();
@@ -5589,6 +5607,44 @@ $('#aiOut')?.addEventListener('click', (e) => {
 $('#night')?.addEventListener('change', () => { $('#aiOut').innerHTML = ''; $('#aiFrom').value = ''; $('#aiTo').value = ''; renderAi(); });
 setTimeout(aiCheck, 1500);
 
+/* ---------- ☁ Clouds now: EUMETSAT geostationary imagery around the site (WMS, CORS-free <img>) ---------- */
+const SAT_WMS = 'https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.3.0&request=GetMap&format=image/png&crs=EPSG:4326&styles=';
+let satAnim = null;
+function satFor(lon) {   // Meteosat over the Indian Ocean (45.5°E) or at 0°; outside both, no view
+  return lon >= 15 && lon <= 110 ? 'msg_iodc' : lon >= -60 && lon < 15 ? 'msg_fes' : null;
+}
+function satUrl(timeIso) {
+  const { lat, lon } = state.site, sat = satFor(lon); if (!sat) return null;
+  const km = +$('#satSpan').value || 500, dLat = km / 111, dLon = km / (111 * Math.max(0.2, Math.cos(lat * D2R)));
+  const layer = $('#satLayer').value || 'clm';
+  const extra = layer === 'clm' ? '' : ',backgrounds:ne_10m_coastline,backgrounds:ne_boundary_lines_land';
+  return `${SAT_WMS}&width=512&height=512&bbox=${(lat - dLat).toFixed(3)},${(lon - dLon).toFixed(3)},${(lat + dLat).toFixed(3)},${(lon + dLon).toFixed(3)}&layers=${sat}:${layer}${extra}${timeIso ? `&time=${timeIso}` : ''}`;
+}
+const satSlot = (ms) => new Date(Math.floor(ms / 900e3) * 900e3).toISOString().replace('.000Z', 'Z');
+function satShow(ms) {   // ms = the 15-min slot to show; null = latest
+  const url = satUrl(ms ? satSlot(ms) : null), img = $('#satImg');
+  if (!url) { img.removeAttribute('src'); $('#satNote').textContent = 'No geostationary view here from this source (it covers Europe, Africa, the Middle East and South Asia).'; return; }
+  $('#satNote').textContent = '';
+  img.src = url;
+  $('#satStamp').textContent = ms ? `${hhmms(Math.floor(ms / 900e3) * 900e3)} local` : 'latest';
+}
+function satRender() {
+  if (!$('#satDet')?.open) return;
+  clearInterval(satAnim); satAnim = null; $('#satPlay').textContent = '▶ 2 h';
+  satShow(null);
+}
+$('#satImg')?.addEventListener('error', () => { $('#satNote').textContent = 'The satellite image could not be loaded right now; try again in a few minutes.'; });
+$('#satDet')?.addEventListener('toggle', () => { try { localStorage.setItem('mrp.satOpen', $('#satDet').open ? '1' : '0'); } catch {} satRender(); });
+for (const id of ['#satLayer', '#satSpan']) $(id)?.addEventListener('change', () => { try { localStorage.setItem('mrp.sat', JSON.stringify({ l: $('#satLayer').value, s: $('#satSpan').value })); } catch {} satRender(); });
+$('#satPlay')?.addEventListener('click', () => {
+  if (satAnim) { satRender(); return; }
+  const last = Date.now() - 30 * 60e3, frames = Array.from({ length: 9 }, (_, k) => last - (8 - k) * 900e3);
+  frames.forEach((ms) => { const im = new Image(); im.src = satUrl(satSlot(ms)); });   // preload
+  let k = 0; $('#satPlay').textContent = '■ stop';
+  satAnim = setInterval(() => { satShow(frames[k]); k = (k + 1) % frames.length; }, 900);
+});
+try { const v = JSON.parse(localStorage.getItem('mrp.sat') || 'null'); if (v) { $('#satLayer').value = v.l; $('#satSpan').value = v.s; } if (localStorage.getItem('mrp.satOpen') === '1') $('#satDet').open = true; } catch {}
+setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $('#app').dataset.tab === 'sky') satRender(); }, 5 * 60e3);
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
