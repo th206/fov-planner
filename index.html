@@ -96,7 +96,9 @@
   main.measuring #aladin { cursor: crosshair; }
   #targetCard { position: relative; }
   #targetCard .tgtsum { padding-right: 112px; }
-  .wishbtn { position: absolute; right: 10px; top: 8px; z-index: 2; font-size: 12px; padding: 2px 8px; }
+  .tgtbtns { position: absolute; right: 10px; top: 8px; z-index: 2; display: flex; gap: 6px; }
+  .wishbtn, .donebtn { font-size: 12px; padding: 2px 8px; }
+  .donebtn.on { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
   .wishbtn.on { color: #ffd33d; border-color: #ffd33d88; }
   .wishrow { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
   .wishrow:first-child { border-top: none; }
@@ -447,7 +449,7 @@
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-03</p>
+        <p class="note" id="appVersion">Version 2026-12-03b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -474,7 +476,8 @@
     </section>
 
     <section data-tab="frame" class="card" id="targetCard">
-      <button type="button" class="icon ghost wishbtn" id="wishBtn" hidden title="Save this target (and its framing) to your wish list">☆ Wish list</button>
+      <span class="tgtbtns"><button type="button" class="icon ghost donebtn" id="doneBtn" hidden title="Mark this target as already imaged: Tonight's list and the AI planner then rank it lower">○ Imaged?</button>
+      <button type="button" class="icon ghost wishbtn" id="wishBtn" hidden title="Save this target (and its framing) to your wish list">☆ Wish list</button></span>
       <details id="tgtDetails">
       <summary class="tgtsum"><span class="tgtlabel">Target</span> <span id="tgtSum" class="note">search for an object</span></summary>
       <div id="targetBody" class="note" style="margin-top:8px">Search for an object to see its details.</div>
@@ -946,7 +949,7 @@ function saveStore() {
   try {
     const txt = JSON.stringify({
       scopes: state.scopes, cams: state.cams, rigs: state.rigs, survey: state.survey,
-      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, siteFeeds: state.siteFeeds,
+      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
     });
     localStorage.setItem(KEY, txt);
     if (txt !== lastSaved && typeof syncEdited === 'function') syncEdited();   // a real change: sync it
@@ -970,6 +973,7 @@ const state = {
   galOverlay: saved.galOverlay ?? true,
   places: saved.places || null,
   wish: saved.wish || [],
+  done: saved.done || [],   // targets you've marked: [{key, label, at, not}] — not:true = 'not done yet' even if a photo of it is in your gallery
   siteFeeds: saved.siteFeeds || (saved.siteFeed ? [saved.siteFeed] : []),   // live site sensors, one per station: {id, key, place, name, public, mast, useWind}   // live site sensors: {id, key}   // wish list: [{key, label, t, size, center, rots, added}]   // saved observing sites [{name, lat, lon, tz}]
   horizons: saved.horizons || [],   // [{lat, lon, name, pts: [[az, alt], …]}] trees/buildings per observing site
   camSides: saved.camSides || {},   // per camera id: {port, mirror, rowOrder, screws} — which way the camera body sits on the optics-check plot
@@ -3585,8 +3589,11 @@ function doneIndex() {
   const keys = new Map();
   for (const it of [...mine, ...priv]) for (const n of [it.target, it.title]) if (n) keys.set(catKey(n), it);
   const fps = [...mine.filter((it) => it.wcs && it.wcs.w).map((it) => ({ it, fp: imgFootprint(galWcs(it)) })), ...priv.filter((p) => p.fp).map((p) => ({ it: p, fp: p.fp }))];
+  const manual = new Map((state.done || []).map((d) => [d.key, d]));
   return (c) => {
-    for (const k of [c.id, c.name, ...(c.alt ? c.alt.split(' · ') : [])]) { if (k && keys.has(catKey(k))) return keys.get(catKey(k)); }
+    const names = [c.id, c.name, ...(c.alt ? c.alt.split(' · ') : [])].filter(Boolean);
+    for (const k of names) { const m = manual.get(catKey(k)); if (m) return m.not ? null : { manual: true, title: m.label, at: m.at }; }
+    for (const k of names) { if (keys.has(catKey(k))) return keys.get(catKey(k)); }
     for (const { it, fp } of fps) if (angSep(fp.ra, fp.dec, c.ra, c.dec) < fp.radius * 0.6 && c.maj / 60 >= fp.radius * 0.15) return it;
     return null;
   };
@@ -3662,7 +3669,35 @@ function wishToggle() {
     center: state.center.slice(), rots: Object.fromEntries(state.rigs.filter((r) => r.on).map((r) => [r.id, r.rot || 0])), added: Date.now() });
   saveStore(); wishMark(); renderWish(); track(i >= 0 ? 'wish/remove' : 'wish/add');
 }
+// "Imaged" mark on the target card: ○ not marked · ✓ imaged (yours, or found in your gallery/private images) · a gallery
+// match can be overridden with "not done yet" so a target you want to shoot again is not pushed down
+function doneState(t) {
+  if (!t || t.comet) return null;
+  const k = wishKey(t), m = (state.done || []).find((d) => d.key === k);
+  if (m) return m.not ? 'not' : 'manual';
+  const c = CAT_INDEX.get(k) || { id: normId(t.mainId || t.name || ''), name: '', alt: (t.aliases || []).join(' · '), ra: t.ra, dec: t.dec, maj: state.size?.maj || 1 };
+  return doneIndex()(c) ? 'auto' : null;
+}
+function doneMark() {
+  const b = $('#doneBtn'), t = state.target; if (!b) return;
+  const st = doneState(t); b.hidden = st === null && (!t || t.comet);
+  b.classList.toggle('on', st === 'manual' || st === 'auto');
+  b.textContent = st === 'manual' ? '✓ Imaged' : st === 'auto' ? '✓ Imaged (gallery)' : st === 'not' ? '↺ Shoot again' : '○ Imaged?';
+  b.title = st === 'auto' ? 'A photo of this target is in your gallery or private images, so it is ranked lower. Tap to say you still want to shoot it.'
+    : st === 'not' ? 'Marked as "shoot again": ranked normally even though you have a photo of it. Tap to clear.'
+    : st === 'manual' ? 'Marked as imaged: ranked lower in Tonight\'s list and the AI planner. Tap to clear.'
+    : 'Mark this target as already imaged: Tonight\'s list and the AI planner then rank it lower';
+}
+$('#doneBtn')?.addEventListener('click', () => {
+  const t = state.target; if (!t || t.comet) return;
+  const k = wishKey(t), st = doneState(t);
+  state.done = (state.done || []).filter((d) => d.key !== k);
+  if (st === null) state.done.push({ key: k, label: normId(t.mainId || t.name || ''), at: Date.now() });
+  else if (st === 'auto') state.done.push({ key: k, label: normId(t.mainId || t.name || ''), at: Date.now(), not: true });
+  saveStore(); doneMark(); renderWish(); scheduleTonight(); track('done/' + (st === null ? 'mark' : st === 'auto' ? 'again' : 'clear'));
+});
 function wishMark() {
+  try { doneMark(); } catch {}
   const t = state.target, b = $('#wishBtn'); if (!b) return;
   b.hidden = !t || !!t.comet;
   const on = !!t && state.wish.some((w) => w.key === wishKey(t));
@@ -3708,7 +3743,7 @@ function renderWish() {
     const mHere = selM != null ? mh[selM] : null;
     const tag = selM != null ? `<span class="tag ${mHere >= 4 ? 'good' : mHere >= 2 ? 'warn' : 'bad'}">${mHere.toFixed(1)} h in ${MON[selM]}</span>` : u.h >= 2 ? `<span class="tag good">${u.h.toFixed(1)} h</span> ${hhmms(u.first)}–${hhmms(u.last)}` : u.h >= 0.5 ? `<span class="tag warn">${u.h.toFixed(1)} h</span> ${hhmms(u.first)}–${hhmms(u.last)}` : '<span class="tag bad">not up this night</span>';
     return `<div class="wishrow ${w.key === cur ? 'loaded' : ''}" data-wish="${esc(w.key)}">
-      <div class="wmain"><b>${esc(normId(w.t.mainId || w.t.name))}</b> <span class="note">${esc(w.t.typeDesc || '')}${sz}</span><br>${tag}<br>${monthStrip(mh, selM)}<span class="note">best ${bestMonthsText(mh)}</span>
+      <div class="wmain"><b>${esc(normId(w.t.mainId || w.t.name))}</b> ${['manual', 'auto'].includes(doneState(w.t)) ? '<span class="tag good">✓ imaged</span> ' : ''}<span class="note">${esc(w.t.typeDesc || '')}${sz}</span><br>${tag}<br>${monthStrip(mh, selM)}<span class="note">best ${bestMonthsText(mh)}</span>
         ${w.note ? `<div class="wnote">${esc(w.note)}</div>` : ''}
         ${wishEditing === w.key ? `<textarea class="wishnote" data-wnote="${esc(w.key)}" rows="3" placeholder="Filters, exposure, framing ideas, what to fix next time…">${esc(w.note || '')}</textarea>` : ''}</div>
       <button type="button" class="icon ghost" data-wact="note" title="${w.note ? 'Edit the note' : 'Add a note'}">✎</button>
@@ -4010,7 +4045,7 @@ function renderTonight() {
       <div class="tn-l1"><b>${esc(c.id)}</b> <span class="tn-name">${esc(c.name || c.alt.split(' · ')[0] || '')}</span> ${fitTag}</div>
       <div class="tn-l2">${TYPE_NAMES[c.t] || c.t} · ${size}${c.mag != null ? ` · mag ${c.mag}` : ''} · <b>${hours.toFixed(1)} h</b> · max ${Math.round(peak)}° at ${hhmm(peakMs)}${it.moonSensitive && it.moonSep < 180 ? ` · Moon ${Math.round(it.moonSep)}°` : ''}</div>
       <div class="tn-l2">${rigLine}</div>
-      ${it.done ? `<div class="tn-l2"><span class="tag good">✓ imaged</span> already in your ${it.done.priv ? 'private images' : 'gallery'}: “${esc(it.done.title || it.done.target || '')}”${it.done.date ? ` (${esc(it.done.date)})` : ''} — ranked lower</div>` : ''}
+      ${it.done ? `<div class="tn-l2"><span class="tag good">✓ imaged</span> ${it.done.manual ? `you marked it as imaged${it.done.at ? ` (${new Date(it.done.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}` : `already in your ${it.done.priv ? 'private images' : 'gallery'}: “${esc(it.done.title || it.done.target || '')}”${it.done.date ? ` (${esc(it.done.date)})` : ''}`} — ranked lower</div>` : ''}
       ${best.swap ? `<div class="tn-l2"><span class="tag warn">swap filter</span> ${esc(filterById(best.r.filter)?.name || 'your filter')} blocks most of a ${TYPE_GROUP[c.t] === 'cl' ? 'cluster' : 'galaxy'}'s light — use ${swapAdvice(best.g)}</div>` : ''}
     </div>`;
   $('#tnCount').textContent = `${items.length} target${items.length === 1 ? '' : 's'}`;
@@ -6828,7 +6863,7 @@ $('#addCam').addEventListener('click', () => $('#camTbl tbody').insertAdjacentHT
 $('#eqDlg').addEventListener('click', (e) => { if (e.target.matches('[data-del]')) e.target.closest('tr').remove(); });
 
 /* ---------- Backup: export / import ---------- */
-const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'siteFeeds'];
+const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
 const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataUrlToBlob = async (u) => (await fetch(u)).blob();
 function downloadFile(name, text) {
