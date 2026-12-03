@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FOV Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>/* installable app: register the service worker on its own, so it works even if the map libraries can't load (offline) */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+</script>
 <title>FOV Planner – Astrophotography framing for all your telescopes and cameras</title>
 <meta name="description" content="Free astrophotography planner: overlay the field of view of several telescope + camera rigs on any deep-sky target, find tonight's best targets for your gear, with seeing, cloud, wind and Bortle forecasts.">
 <link rel="canonical" href="https://fovplanner.com/">
@@ -96,6 +106,9 @@
   main.measuring #aladin { cursor: crosshair; }
   #targetCard { position: relative; }
   #targetCard .tgtsum { padding-right: 112px; }
+  .installhint { position: fixed; left: 10px; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 80; display: flex; gap: 8px; align-items: center; justify-content: space-between;
+    background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 20px #0008; max-width: 520px; margin: 0 auto; }
+  @media (min-width: 861px) { .installhint { bottom: 16px; } }
   .tgtbtns { position: absolute; right: 10px; top: 8px; z-index: 2; display: flex; gap: 6px; }
   .wishbtn, .donebtn { font-size: 12px; padding: 2px 8px; }
   .donebtn.on { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
@@ -449,7 +462,7 @@
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-03b</p>
+        <p class="note" id="appVersion">Version 2026-12-04</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -7311,6 +7324,33 @@ $('#satPlay')?.addEventListener('click', () => {
 });
 try { const v = JSON.parse(localStorage.getItem('mrp.sat') || 'null'); if (v) { $('#satLayer').value = v.l; $('#satSpan').value = v.s; } if (localStorage.getItem('mrp.satOpen') === '1') $('#satDet').open = true; } catch {}
 setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $('#app').dataset.tab === 'sky') satRender(); }, 5 * 60e3);
+/* ---------- Installable app: service worker + "install" hint ---------- */
+{
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let dismissed = false; try { dismissed = localStorage.getItem('mrp.installHint') === '0'; } catch {}
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const show = (html, onAction) => {
+    if (standalone || dismissed || document.getElementById('installHint')) return;
+    const d = document.createElement('div'); d.id = 'installHint'; d.className = 'installhint';
+    d.innerHTML = `<span>${html}</span><button type="button" class="icon ghost" data-ih="x" title="Hide">✕</button>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', (e) => {
+      const a = e.target.dataset.ih; if (!a) return;
+      if (a === 'go' && onAction) onAction();
+      d.remove(); try { localStorage.setItem('mrp.installHint', '0'); } catch {}
+    });
+  };
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => {   // Android / desktop Chrome and Edge
+    e.preventDefault(); deferred = e;
+    show('Install FOV Planner as an app: own icon, full screen, opens instantly. <button type="button" class="icon" data-ih="go">Install</button>',
+      async () => { try { deferred.prompt(); await deferred.userChoice; track('install/prompt'); } catch {} });
+  });
+  window.addEventListener('appinstalled', () => { document.getElementById('installHint')?.remove(); track('install/done'); });
+  if (isIOS && !standalone && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent))
+    setTimeout(() => show('Install as an app: tap <b>Share</b> (the square with an arrow) then <b>Add to Home Screen</b>.'), 4000);
+  if (standalone) track('app/standalone', true);
+}
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
