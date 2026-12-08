@@ -479,7 +479,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-09</p>
+        <p class="note" id="appVersion">Version 2026-12-09b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -7494,8 +7494,8 @@ function exoBonusHtml(list, from, link = true) {   // the "bonus" line used on t
     <span class="note">${exoInfo(p)}${when ? ' · ' + when : ''}</span>${more}${link ? ` <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in the Exo tab">Exo ▸</button>` : ''}</div>`;
 }
 function exoMapUpdate() {
-  if (!aladin || !window.A) return;
-  const on = !!state.exoMap && !!exoData;
+  if (!aladin) return;
+  const on = !!state.exoMap && !!exoData && !annOn;   // while Annotate is on, it labels these stars itself
   if (!exoCat) {
     if (!on) return;
     const mk = (name, color, lc) => { const c = A.catalog({ name, sourceSize: 16, color, shape: 'circle', displayLabel: true, labelColumn: 'planets', labelColor: lc, labelFont: '11px sans-serif' }); aladin.addCatalog(c); return c; };
@@ -7590,10 +7590,11 @@ function annDraw({ dso, stars, comets, exo }) {
   annClear();
   for (const d of dso) if (d.maj >= 1.5) annLayers.ov.add(A.polygon(ellipsePoints(d.ra, d.dec, d.maj, d.min || d.maj, d.pa || 0, 48), { color: '#8fd3ff', lineWidth: 1 }));
   const add = (cat, list) => cat.addSources?.(list.map((x) => A.source(x.ra, x.dec, { label: x.label })));
-  add(annLayers.dso, dso); add(annLayers.stars, stars); add(annLayers.comets, comets); if (!state.exoMap) add(annLayers.exo, exo);   // with the Exoplanets layer on, those stars are labelled already
+  add(annLayers.dso, dso); add(annLayers.stars, stars); add(annLayers.comets, comets); add(annLayers.exo, exo);
 }
 function setAnnotate(on) {
   annOn = on; $('#annBtn').classList.toggle('on', on);
+  exoMapUpdate();
   if (on) annotate(); else { $('#annBox').hidden = true; annClear(); }
 }
 $('#annBtn').addEventListener('click', () => setAnnotate(!annOn));
