@@ -1,7 +1,7 @@
 {
-  "name": "FOV Planner",
-  "short_name": "FOV Planner",
-  "description": "Frame any deep-sky target with all your telescopes and cameras, find tonight's best targets and check the sky.",
+  "name": "Lightframe Astro Planner",
+  "short_name": "Lightframe",
+  "description": "Frame, plan and catch tonight's sky. Frame any deep-sky target with all your telescopes and cameras, find tonight's best targets and check the sky.",
   "id": "/",
   "start_url": "/?source=app",
   "scope": "/",

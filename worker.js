@@ -196,7 +196,7 @@ async function siteApi(req, env, p, url) {
 // a daily cap (PLAN_DAILY_MAX, default 100) and a per-connection cap (PLAN_PER_IP, default 5) protect the API bill.
 const PLAN_MODEL = 'claude-haiku-5-5';
 const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };   // USD per million tokens in, out
-const PLAN_SYSTEM = `You are the session planner inside FOV Planner, a free astrophotography planning website.
+const PLAN_SYSTEM = `You are the session planner inside Lightframe Astro Planner (formerly FOV Planner), a free astrophotography planning website.
 You receive JSON the planner has already calculated for one night at one site: the rigs the user is taking (each its own mount, running at the same time unless the user says otherwise), candidate deep-sky targets with the local times each is clear of the user's horizon and above their minimum altitude ("clear"), the hourly forecast (cloud % is the median of four weather models, cloud_spread is how much they disagree; seeing in arcseconds; gust and wind in km/h; dew_gap = temperature minus dew point in °C; moon_alt in degrees), the Moon, the Bortle class, and the user's wish list with notes.
 
 Make a practical, timed plan for the user's window.

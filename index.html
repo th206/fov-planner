@@ -8,24 +8,25 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FOV Planner">
+<meta name="apple-mobile-web-app-title" content="Lightframe">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>/* installable app: register the service worker on its own, so it works even if the map libraries can't load (offline) */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
 </script>
-<title>FOV Planner – Astrophotography framing for all your telescopes and cameras</title>
+<title>Lightframe Astro Planner – astrophotography framing and planning for all your telescopes and cameras</title>
 <meta name="description" content="Free astrophotography planner: overlay the field of view of several telescope + camera rigs on any deep-sky target, find tonight's best targets for your gear, with seeing, cloud, wind and Bortle forecasts.">
 <link rel="canonical" href="https://fovplanner.com/">
 <meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="FOV Planner">
-<meta property="og:title" content="FOV Planner – compare all your telescope + camera fields of view">
+<meta property="og:site_name" content="Lightframe Astro Planner">
+<meta property="og:title" content="Lightframe Astro Planner – frame, plan and catch tonight's sky">
 <meta property="og:description" content="Frame any deep-sky target with several rigs at once, see tonight's best targets for your gear, and check seeing, cloud and wind.">
 <meta property="og:url" content="https://fovplanner.com/">
 <meta property="og:image" content="https://fovplanner.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"FOV Planner","url":"https://fovplanner.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Astrophotography planner: field-of-view simulator for several telescope and camera combinations at once, tonight's best deep-sky targets for your equipment, mosaic planning, filter suggestions, seeing, cloud, wind and light-pollution forecasts, comets and a plate-solved image gallery."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lightframe Astro Planner","alternateName":"FOV Planner","url":"https://fovplanner.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Astrophotography planner: field-of-view simulator for several telescope and camera combinations at once, tonight's best deep-sky targets for your equipment, mosaic planning, filter suggestions, seeing, cloud, wind and light-pollution forecasts, comets and a plate-solved image gallery."}</script>
 <style>
+  h1 .h1sub { font-weight: 400; color: var(--muted); font-size: .72em; margin-left: 4px; }
   :root {
     --bg: #0b0e14; --panel: #121722; --panel-2: #182030; --line: #263043;
     --text: #e6eaf2; --muted: #8e99ad; --accent: #6ea8ff; --warn: #ffb454; --bad: #ff6b6b; --good: #5fd38d;
@@ -473,13 +474,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <div id="app">
   <aside>
     <div>
-      <h1>Multi-Rig FOV Planner</h1>
-      <div class="sub">Compare all your telescope + camera combos on one target. Drag the sky to compose.</div>
+      <h1>Lightframe <span class="h1sub">Astro Planner</span></h1>
+      <div class="sub">Frame, plan and catch tonight's sky: all your telescopes and cameras on one target. Drag the sky to compose.</div>
       <details class="about"><summary>About</summary><div class="note">
-        <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
+        <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-09b</p>
+        <p class="note" id="appVersion">Version 2026-12-09d</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -6298,7 +6299,7 @@ $('#shareBtn').addEventListener('click', async () => {
   const d = shareData();
   if (!d.r.length) { $('#shareMsg').textContent = 'Turn on at least one rig first.'; return; }
   const url = `https://fovplanner.com/#share=${b64u.enc(d)}`;
-  const title = `${d.t?.n || 'Framing'} — FOV Planner`;
+  const title = `${d.t?.n || 'Framing'} — Lightframe`;
   track('share');
   try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title, url }); return; } } catch { /* fall back to copy */ }
   try { await navigator.clipboard.writeText(url); $('#shareMsg').textContent = 'Link copied: paste it in a message.'; }
@@ -7429,7 +7430,7 @@ setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $(
   let deferred = null;
   window.addEventListener('beforeinstallprompt', (e) => {   // Android / desktop Chrome and Edge
     e.preventDefault(); deferred = e;
-    show('Install FOV Planner as an app: own icon, full screen, opens instantly. <button type="button" class="icon" data-ih="go">Install</button>',
+    show('Install Lightframe as an app: own icon, full screen, opens instantly. <button type="button" class="icon" data-ih="go">Install</button>',
       async () => { try { deferred.prompt(); await deferred.userChoice; track('install/prompt'); } catch {} });
   });
   window.addEventListener('appinstalled', () => { document.getElementById('installHint')?.remove(); track('install/done'); });
@@ -7685,7 +7686,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
   e.preventDefault();
   const addr = `${a.dataset.u}@${a.dataset.d}`;
-  location.href = `mailto:${addr}?subject=${encodeURIComponent('FOV Planner')}`;
+  location.href = `mailto:${addr}?subject=${encodeURIComponent('Lightframe Astro Planner')}`;
   a.textContent = addr; a.classList.remove('contactlink'); a.href = `mailto:${addr}`; track('contact');
 });
 // Ask the browser not to clear this site's storage when space runs low (and Safari not to expire it)
