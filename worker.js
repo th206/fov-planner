@@ -9,7 +9,7 @@ const NOVA = 'https://nova.astrometry.net';
 const MAX_IMAGE = 30 * 1024 * 1024;
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
@@ -21,6 +21,7 @@ export default {
       if (p.startsWith('/api/sync/')) return await syncApi(req, env, p);
       if (p === '/api/site' || p.startsWith('/api/site/')) return await siteApi(req, env, p, url);
       if (p === '/api/plan' || p.startsWith('/api/plan/')) return await planApi(req, env, p);
+      if (p === '/api/exo') return await exoList(req, ctx);
       if (p === '/api/where') {   // the visitor's approximate location from Cloudflare (city level), for a sensible first-visit site; not stored
         const c = req.cf || {};
         return json({ lat: c.latitude ?? null, lon: c.longitude ?? null, city: c.city || null, country: c.country || null, tz: c.timezone || null }, 200, { 'cache-control': 'no-store' });
@@ -313,6 +314,22 @@ async function setPublic(env, id, entry) {   // the list of shared stations
 function kmBetween(a1, o1, a2, o2) {
   const r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin((o2 - o1) * r / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
+}
+// Exoplanets with a star bright enough for amateur cameras (NASA Exoplanet Archive, composite parameters), cached for a day
+const EXO_Q = "select pl_name,hostname,ra,dec,sy_vmag,sy_dist,pl_orbper,pl_orbpererr1,pl_tranmid,pl_tranmiderr1,pl_trandur,pl_trandep,pl_ratror,pl_rade,pl_radj,pl_bmassj,discoverymethod,disc_year,tran_flag from pscomppars where sy_vmag < 13.5";
+async function exoList(req, ctx) {
+  const key = new Request('https://fovplanner.com/api/exo?v=1'), cache = caches.default;
+  const hit = await cache.match(key); if (hit) return hit;
+  const r = await fetch('https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=' + encodeURIComponent(EXO_Q) + '&format=json', { cf: { cacheTtl: 86400 } });
+  if (!r.ok) fail('The NASA Exoplanet Archive did not answer (' + r.status + ').', 502);
+  const rows = await r.json();
+  if (!Array.isArray(rows) || !rows.length) fail('The NASA Exoplanet Archive sent no planets.', 502);
+  // compact: arrays instead of objects, fewer decimals
+  const cols = ['pl_name', 'hostname', 'ra', 'dec', 'sy_vmag', 'sy_dist', 'pl_orbper', 'pl_orbpererr1', 'pl_tranmid', 'pl_tranmiderr1', 'pl_trandur', 'pl_trandep', 'pl_ratror', 'pl_rade', 'pl_radj', 'pl_bmassj', 'discoverymethod', 'disc_year', 'tran_flag'];
+  const body = JSON.stringify({ at: Date.now(), cols, rows: rows.map((o) => cols.map((c) => o[c] ?? null)) });
+  const res = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
+  if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone())); else await cache.put(key, res.clone());
+  return res;
 }
 function fail(msg, status = 400) { const e = new Error(msg); e.status = status; throw e; }
 

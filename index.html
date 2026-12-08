@@ -355,7 +355,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   #app[data-tab="tonight"] section[data-tab]:not([data-tab="tonight"]),
   #app[data-tab="sky"] section[data-tab]:not([data-tab="sky"]),
   #app[data-tab="gear"] section[data-tab]:not([data-tab="gear"]),
-  #app[data-tab="gallery"] section[data-tab]:not([data-tab="gallery"]) { display: none; }
+  #app[data-tab="gallery"] section[data-tab]:not([data-tab="gallery"]),
+  #app[data-tab="exo"] section[data-tab]:not([data-tab="exo"]) { display: none; }
+  .exorow { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); margin: 5px 0; font-size: 12.5px; }
+  .exorow .exot { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+  .exorow button { float: right; margin-left: 6px; }
+  .exoctl { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; font-size: 12.5px; }
+  .exobar { position: relative; height: 8px; border-radius: 4px; background: #1d2535; margin: 5px 0 2px; overflow: hidden; }
+  .exobar i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 70%, transparent); }
   @media (min-width: 861px) { #app[data-tab="tonight"], #app[data-tab="sky"], #app[data-tab="gallery"] { grid-template-columns: 560px 1fr; } }
   details.info > summary { font-size: 12px; color: var(--muted); cursor: pointer; margin-top: 8px; list-style: none; }
   details.info > summary::-webkit-details-marker { display: none; }
@@ -462,12 +469,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-04</p>
+        <p class="note" id="appVersion">Version 2026-12-08</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
       <button type="button" role="tab" data-go="frame"><span class="ti">⌖</span><span>Frame</span></button>
       <button type="button" role="tab" data-go="tonight"><span class="ti">★</span><span>Tonight</span></button>
+      <button type="button" role="tab" data-go="exo"><span class="ti">◐</span><span>Exo</span></button>
       <button type="button" role="tab" data-go="sky"><span class="ti">☁</span><span>Sky</span></button>
       <button type="button" role="tab" data-go="gallery"><span class="ti">▦</span><span>Gallery</span></button>
       <button type="button" role="tab" data-go="gear"><span class="ti">⚙</span><span>Gear</span></button>
@@ -643,6 +651,32 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       </details>
     </section>
 
+
+    <section data-tab="exo" class="card" id="exoCard">
+      <h2>Exoplanet transits <span class="note" id="exoFor" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div class="note">A transiting planet dims its star by a fraction of a percent for a few hours. With a camera, a stable mount and an hour of baseline either side you can record the dip yourself.</div>
+      <div class="exoctl">
+        <label class="note">When <select id="exoNights"><option value="1">tonight</option><option value="3">next 3 nights</option><option value="7" selected>next 7 nights</option><option value="14">next 14 nights</option></select></label>
+        <label class="note">Star brighter than V <select id="exoMag"><option>9</option><option>10</option><option selected>11</option><option>12</option><option>13</option></select></label>
+        <label class="note">Dip at least <select id="exoDepth"><option value="0.3">0.3 % (3 mmag)</option><option value="0.5" selected>0.5 % (5 mmag)</option><option value="1">1 % (11 mmag)</option><option value="1.5">1.5 % (16 mmag)</option></select></label>
+        <label class="note"><input type="checkbox" id="exoFull" checked> whole transit + 30 min either side in darkness</label>
+      </div>
+      <div id="exoList" class="note">Loading the NASA Exoplanet Archive…</div>
+      <details class="info"><summary>ⓘ How to record a transit</summary><div class="wxnote">
+        Start at least 30–60 min before the transit begins and keep going 30–60 min after it ends, so the dip has a flat baseline on both sides.
+        Use one filter (or none), the same exposure all night, and slightly defocus so the star's light spreads over many pixels without saturating; aim for a peak around half of full scale.
+        Keep the star on the same pixels: guide well and don't flip the meridian during the transit if you can help it. Pick 3–5 comparison stars of similar brightness and colour in the same frame.
+        Measure with aperture photometry (AstroImageJ is free and made for this) and plot the target divided by the comparison stars.
+        Predicted times come from the archive's ephemeris and get less certain over time: the ± shows how far the mid-time may be off. Times are UTC-based (BJD); the few-minute difference from your clock doesn't matter at this level.
+        Data: <a href="https://exoplanetarchive.ipac.caltech.edu" target="_blank" rel="noopener">NASA Exoplanet Archive</a> (composite parameters). Share your light curve with the <a href="http://var2.astro.cz/ETD/" target="_blank" rel="noopener">Exoplanet Transit Database</a>.</div></details>
+    </section>
+
+    <section data-tab="exo" class="card" id="exoFindCard">
+      <h2>Find an exoplanet</h2>
+      <input id="exoQ" type="search" placeholder="Planet or star, e.g. HD 189733 b, WASP-12, 51 Peg" autocomplete="off" style="width:100%;box-sizing:border-box">
+      <div id="exoFound" class="note" style="margin-top:6px"></div>
+      <div class="note" id="exoCount" style="margin-top:6px"></div>
+    </section>
 
     <section data-tab="sky" class="card" id="siteCard" hidden>
       <h2><span id="siteTitle">At your site now</span> <span class="note" id="siteAge" style="text-transform:none;letter-spacing:0"></span> <button class="icon ghost" id="siteReload" title="Refresh">↻</button></h2>
@@ -1756,8 +1790,16 @@ async function resolveName(q) {
 }
 const normId = (s) => (s || '').replace(/^NAME /, '').replace(/\s+/g, ' ').trim();
 
+// "LBN777", "lbn-777", "vdb141", "arp 273", "sh2 240" → the catalogue's own spelling
+function catName(q) {
+  const m = q.trim().match(/^(lbn|ldn|vdb|arp|hcg|abell|ced|sh\s*2|m|ngc|ic|b|barnard)\s*[- ]?\s*(\d+[a-z]?)$/i); if (!m) return q;
+  const p = m[1].toLowerCase().replace(/\s/g, '');
+  const pre = { lbn: 'LBN', ldn: 'LDN', vdb: 'vdB', arp: 'Arp', hcg: 'HCG', abell: 'Abell', ced: 'Ced', m: 'M', ngc: 'NGC', ic: 'IC', b: 'B', barnard: 'B' }[p];
+  return p === 'sh2' ? `Sh2-${m[2]}` : `${pre} ${m[2]}`;
+}
 async function search(q) {
   if (!q.trim()) return;
+  q = catName(q);   // 'sh2 240' would otherwise read as coordinates
   const st = $('#status'); st.className = ''; st.textContent = `Looking up ${q}…`;
   const cm = findComet(q);
   if (cm) { showComet(cm); return; }
@@ -1774,10 +1816,11 @@ async function search(q) {
     setTarget(t, size, q.trim());
   } catch (e) {
     // SIMBAD unreachable: fall back to the built-in catalog (Messier, NGC, IC, Caldwell, Sharpless, LDN/LBN…)
-    const co = e.offline && (CAT_INDEX.get(catKey(q)) || CAT_INDEX.get(catKey(q.replace(/^(m|ngc|ic|b)(\d)/i, '$1 $2'))));
+    // SIMBAD down, or it doesn't know the name: try the built-in catalogue (incl. LBN/LDN/vdB/Arp/Abell/HCG/Ced)
+    const co = CAT_INDEX.get(catKey(q)) || CAT_INDEX.get(catKey(catName(q)));
     if (co) {
       showCatalogTarget(co, false);
-      st.className = ''; st.textContent = 'SIMBAD is not responding, so this came from the built-in catalog (no magnitude details).';
+      st.className = ''; st.textContent = e.offline ? 'SIMBAD is not responding, so this came from the built-in catalog (no magnitude details).' : '';
       return;
     }
     st.className = 'err'; st.textContent = (e.message || 'Lookup failed — check the name or your connection.')
@@ -3446,13 +3489,14 @@ const indexCat = (o) => { for (const k of [o.id, ...o.alt.split(' · '), o.name]
 CAT.forEach(indexCat);
 
 // ---- Extra catalogs loaded live from VizieR (CDS) and cached: Lynds dark & bright nebulae, Green's supernova remnants ----
-const EXT_KEY = 'mrp.ext.v2', EXT_MAX_AGE = 90 * 864e5;
+const EXT_KEY = 'mrp.ext.v3', EXT_MAX_AGE = 90 * 864e5;
 // Supernova remnants that show up in amateur images (most of Green's catalogue is radio-only)
 const OPTICAL_SNR = { '74.0-8.5': 'Cygnus Loop', '180.0-1.7': 'Simeis 147', '189.1+3.0': 'IC 443 (Jellyfish)', '184.6-5.8': 'Crab Nebula',
   '263.9-3.3': 'Vela SNR', '260.4-3.4': 'Puppis A', '65.3+5.7': 'G65.3+5.7', '119.5+10.2': 'CTA 1', '132.7+1.3': 'HB 3',
   '160.9+2.6': 'HB 9', '89.0+4.7': 'HB 21', '116.9+0.2': 'CTB 1 (Medulla)', '39.7-2.0': 'W50 (Manatee)', '166.0+4.3': 'VRO 42.05.01',
   '82.2+5.3': 'W63', '156.2+5.7': 'G156.2+5.7', '78.2+2.1': 'Gamma Cygni SNR', '205.5+0.5': 'Monoceros Loop', '69.0+2.7': 'CTB 80' };
 const LDN_NAMES = { 1622: 'Boogeyman Nebula', 1235: 'Shark Nebula' };
+const LBN_NAMES = { 777: 'Baby Eagle Nebula' };
 // VizieR at CDS (Strasbourg) with the Harvard CfA and IDIA (Cape Town) mirrors as fallbacks; whichever answered last is tried first next time
 const VIZ_HOSTS = ['https://vizier.cds.unistra.fr', 'https://vizier.cfa.harvard.edu', 'https://vizier.idia.ac.za'];
 async function vizierText(query, ms = 15000) {
@@ -3500,8 +3544,8 @@ async function fetchExtCatalogs() {
     rows.push([`LDN ${n}`, barn ? barn.split(/\s+/).map((b) => 'B ' + b).join(' · ') : '', LDN_NAMES[n] || '', 'LDN', +ra, +dec, d, d, 0, null, +op]);
   }
   for (const [ra, dec, n, d1, d2, color, br, name] of R.lbn || []) {    // brightness classes 1–3 (1 = brightest)
-    if (+br > 3 || +d1 < 5 || +dec < -60) continue;
-    rows.push([`LBN ${n}`, name && /^S /.test(name) ? name.replace(/^S\s*/, 'Sh2-') : '', '', 'LBN', +ra, +dec, +d1, +d2 || +d1, 0, null, +br]);
+    if (+d1 < 5 || +dec < -60) continue;   // every brightness class (1 = brightest … 6 = faintest): faint ones are often the rewarding targets
+    rows.push([`LBN ${n}`, name && /^S /.test(name) ? name.replace(/^S\s*/, 'Sh2-') : '', LBN_NAMES[+n] || '', 'LBN', +ra, +dec, +d1, +d2 || +d1, 0, null, +br]);
   }
   for (const [ra, dec, id, maj, min, , names] of R.snr || []) {
     const m = id.match(/G0*(\d+\.\d)([+-])0*(\d+\.\d)/); if (!m) continue;
@@ -6690,7 +6734,7 @@ $('#camScrews').addEventListener('change', (e) => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = ['frame', 'tonight', 'sky', 'gallery', 'gear'];
+const TABS = ['frame', 'tonight', 'exo', 'sky', 'gallery', 'gear'];
 function setTab(name, quiet) {
   if (!TABS.includes(name)) name = 'frame';
   const app = $('#app'), was = app.dataset.tab;
@@ -7351,6 +7395,103 @@ setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $(
     setTimeout(() => show('Install as an app: tap <b>Share</b> (the square with an arrow) then <b>Add to Home Screen</b>.'), 4000);
   if (standalone) track('app/standalone', true);
 }
+/* ---------- ◐ Exoplanets: transit predictions from the NASA Exoplanet Archive (via /api/exo, cached a day) ---------- */
+let exoData = null, exoState = 'idle';
+async function exoLoad() {
+  if (exoState === 'loading' || exoState === 'done') return;
+  exoState = 'loading';
+  try {
+    let j = null; try { const c = JSON.parse(localStorage.getItem('mrp.exo') || 'null'); if (c && Date.now() - c.at < 3 * 864e5) j = c; } catch {}
+    if (!j) { const r = await fetch('/api/exo'); if (!r.ok) throw new Error(r.status); j = await r.json(); try { localStorage.setItem('mrp.exo', JSON.stringify(j)); } catch {} }
+    const ix = Object.fromEntries(j.cols.map((c, i) => [c, i]));
+    exoData = j.rows.map((r) => ({ name: r[ix.pl_name], host: r[ix.hostname], ra: r[ix.ra], dec: r[ix.dec], v: r[ix.sy_vmag], dist: r[ix.sy_dist],
+      P: r[ix.pl_orbper], eP: Math.abs(r[ix.pl_orbpererr1] || 0), T0: r[ix.pl_tranmid], eT0: Math.abs(r[ix.pl_tranmiderr1] || 0), dur: r[ix.pl_trandur],
+      depth: r[ix.pl_trandep] ?? (r[ix.pl_ratror] ? r[ix.pl_ratror] ** 2 * 100 : null), rade: r[ix.pl_rade], radj: r[ix.pl_radj], massj: r[ix.pl_bmassj],
+      method: r[ix.discoverymethod], year: r[ix.disc_year], tran: r[ix.tran_flag] === 1 }));
+    exoState = 'done';
+  } catch { exoState = 'failed'; }
+  renderExo();
+}
+const jdOf = (ms) => ms / 864e5 + 2440587.5, msOfJd = (jd) => (jd - 2440587.5) * 864e5;
+function exoTransits(p, fromMs, toMs) {   // all transits whose middle falls between the two times
+  if (!p.P || !p.T0 || !p.dur) return [];
+  const out = [], a = jdOf(fromMs), b = jdOf(toMs);
+  for (let n = Math.ceil((a - p.T0) / p.P); p.T0 + n * p.P <= b; n++) {
+    const mid = msOfJd(p.T0 + n * p.P), half = p.dur * 1800e3, sig = Math.sqrt(p.eT0 ** 2 + (n * p.eP) ** 2) * 1440;
+    out.push({ mid, start: mid - half, end: mid + half, sig });
+  }
+  return out;
+}
+function exoVis(p, t) {   // is the transit (plus 30 min either side) in darkness and above your altitude limit / horizon?
+  const { lat, lon } = state.site, hz = siteHorizon(), minA = state.tn.minAlt || 30, base = 30 * 60e3;
+  let ok = 0, all = 0, inTr = 0, okTr = 0;
+  for (let ms = t.start - base; ms <= t.end + base; ms += 10 * 60e3) {
+    const [sr, sd] = sunRaDec(ms), dark = altAz(sr, sd, ms, lat, lon) < -12, cl = skyClear(p.ra, p.dec, ms, minA, hz), good = dark && cl.ok;
+    all++; if (good) ok++;
+    if (ms >= t.start && ms <= t.end) { inTr++; if (good) okTr++; }
+  }
+  const alt = (ms) => Math.round(altAz(p.ra, p.dec, ms, lat, lon));
+  return { full: ok === all, frac: inTr ? okTr / inTr : 0, a0: alt(t.start), a1: alt(t.mid), a2: alt(t.end) };
+}
+function exoDay(ms) { return 'night of ' + new Date(ms + state.site.tz * 3600e3 - 8 * 3600e3).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }   // a transit at 01:00 belongs to the night before
+function renderExo() {
+  const box = $('#exoList'); if (!box) return;
+  if (exoState !== 'done') { box.textContent = exoState === 'failed' ? 'Could not load the NASA Exoplanet Archive right now (works on fovplanner.com once worker.js is deployed). Try again later.' : 'Loading the NASA Exoplanet Archive…'; if (exoState === 'idle') exoLoad(); return; }
+  const nights = +$('#exoNights').value || 7, maxV = +$('#exoMag').value || 11, minD = +$('#exoDepth').value || 0.5, full = $('#exoFull').checked;
+  const { tz } = state.site, d0 = tonightISO(), [y, mo, d] = d0.split('-').map(Number);
+  const from = Date.UTC(y, mo - 1, d, 16) - tz * 3600e3, to = from + (nights - 1) * 864e5 + 16 * 3600e3;
+  const moon = (ms) => { const [mr, md] = moonRaDec(ms), [sr, sd] = sunRaDec(ms); return { ill: (1 - Math.cos(angSep(sr, sd, mr, md) * D2R)) / 2, mr, md }; };
+  const rows = [];
+  for (const p of exoData) {
+    if (!p.tran || !(p.v <= maxV) || !(p.depth >= minD)) continue;
+    for (const t of exoTransits(p, from, to)) {
+      const v = exoVis(p, t); if (full ? !v.full : v.frac < 0.5) continue;
+      const m = moon(t.mid);
+      rows.push({ p, t, v, msep: Math.round(angSep(p.ra, p.dec, m.mr, m.md)), mill: m.ill });
+    }
+  }
+  rows.sort((a, b) => a.t.start - b.t.start);
+  $('#exoFor').textContent = `· ${rows.length} transit${rows.length === 1 ? '' : 's'}`;
+  if (!rows.length) { box.innerHTML = 'No transits match: try a fainter star limit, a smaller dip, more nights, or untick "whole transit".'; return; }
+  let lastDay = '';
+  box.innerHTML = rows.slice(0, 80).map(({ p, t, v, msep, mill }) => {
+    const day = exoDay(t.mid), hdr = day !== lastDay ? `<div style="margin:10px 0 2px;font-weight:600;color:var(--text)">${day[0].toUpperCase() + day.slice(1)}</div>` : ''; lastDay = day;
+    const span = (t.end - t.start) + 60 * 60e3, base = t.start - 30 * 60e3;
+    const sig = t.sig >= 1 ? ` <span class="note" title="Uncertainty of the predicted mid-time">± ${t.sig < 90 ? Math.round(t.sig) + ' min' : (t.sig / 60).toFixed(1) + ' h'}</span>` : '';
+    return `${hdr}<div class="exorow"><button type="button" class="icon ghost" data-exo="${esc(p.name)}" data-exoms="${Math.round(t.mid)}">Frame ▸</button>
+      <span class="exot">${hhmms(t.start)}–${hhmms(t.end)}</span> <b>${esc(p.name)}</b> <span class="note">mid ${hhmms(t.mid)}${sig}</span><br>
+      <span class="note">V ${p.v.toFixed(1)} · dip ${p.depth.toFixed(2)} % (${Math.round(p.depth * 10.86)} mmag) · ${p.dur.toFixed(1)} h · altitude ${v.a0}° → ${v.a1}° → ${v.a2}° · Moon ${Math.round(mill * 100)}% lit, ${msep}° away${v.full ? '' : ' · <span class="tag warn">partial</span>'}</span>
+      <div class="exobar" title="30 min baseline · transit · 30 min baseline"><i style="left:${((t.start - base) / span * 100).toFixed(1)}%;width:${((t.end - t.start) / span * 100).toFixed(1)}%"></i></div></div>`;
+  }).join('') + (rows.length > 80 ? `<div class="note">… and ${rows.length - 80} more: narrow the filters.</div>` : '');
+}
+function exoFind() {
+  const q = ($('#exoQ').value || '').trim().toLowerCase().replace(/\s+/g, ' '), out = $('#exoFound');
+  $('#exoCount').textContent = exoData ? `${exoData.length.toLocaleString()} planets around stars brighter than V 13.5 · ${exoData.filter((p) => p.tran).length} of them transit` : '';
+  if (!exoData || q.length < 2) { out.innerHTML = ''; return; }
+  const norm = (s) => (s || '').toLowerCase().replace(/[\s-]+/g, ' ');
+  const hits = exoData.filter((p) => norm(p.name).includes(norm(q)) || norm(p.host).includes(norm(q))).slice(0, 8);
+  if (!hits.length) { out.textContent = 'Not found among planets around stars brighter than V 13.5.'; return; }
+  const now = Date.now();
+  out.innerHTML = hits.map((p) => {
+    const next = p.tran ? exoTransits(p, now, now + 30 * 864e5).map((t) => ({ t, v: exoVis(p, t) })) : [];
+    const good = next.filter((x) => x.v.full).slice(0, 3), sz = p.radj ? (p.radj >= 0.5 ? `${p.radj.toFixed(2)} Jupiter radii` : `${(p.rade || p.radj * 11.2).toFixed(1)} Earth radii`) : '';
+    return `<div class="exorow"><button type="button" class="icon ghost" data-exo="${esc(p.name)}">Frame ▸</button><b>${esc(p.name)}</b> <span class="note">around ${esc(p.host)}</span><br>
+      <span class="note">V ${p.v != null ? p.v.toFixed(1) : '?'}${p.dist ? ` · ${Math.round(p.dist * 3.2616)} light years` : ''}${p.P ? ` · orbit ${p.P < 2 ? (p.P * 24).toFixed(1) + ' h' : p.P.toFixed(2) + ' days'}` : ''}${sz ? ` · ${sz}` : ''}${p.massj ? ` · ${p.massj < 0.1 ? (p.massj * 317.8).toFixed(1) + ' Earth masses' : p.massj.toFixed(2) + ' Jupiter masses'}` : ''} · ${esc(p.method || '')} ${p.year || ''}</span><br>
+      ${p.tran ? (good.length ? `<span class="note">Next observable transits: ${good.map(({ t }) => `<b>${exoDay(t.mid)}</b> ${hhmms(t.start)}–${hhmms(t.end)}`).join(' · ')}${p.depth ? ` · dip ${p.depth.toFixed(2)} %` : ''}</span>`
+        : `<span class="note">Transits, but none fully observable from here in the next 30 days${p.depth ? ` · dip ${p.depth.toFixed(2)} %` : ''}.</span>`) : '<span class="note">Does not transit (found by ' + esc(p.method || '?') + '): its star can be framed, the planet itself can’t be seen.</span>'}</div>`;
+  }).join('');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-exo]'); if (!b) return;
+  const p = exoData?.find((x) => x.name === b.dataset.exo); if (!p) return;
+  if (b.dataset.exoms) { const ms = +b.dataset.exoms; const n = new Date(ms + state.site.tz * 3600e3 - 8 * 3600e3).toISOString().slice(0, 10); if ($('#night').value !== n) { $('#night').value = n; $('#night').dispatchEvent(new Event('change')); } }
+  setTarget({ name: p.host, mainId: p.host, ra: p.ra, dec: p.dec, typeDesc: `Exoplanet host star · ${p.name}`, mags: p.v != null ? { V: p.v } : {}, aliases: [p.name] }, { maj: 15, min: 15, pa: 0, src: 'field' }, p.host);
+  setTab('frame'); track('exo/frame');
+});
+for (const id of ['#exoNights', '#exoMag', '#exoDepth', '#exoFull']) $(id)?.addEventListener('change', renderExo);
+$('#exoQ')?.addEventListener('input', () => { clearTimeout(exoFind.t); exoFind.t = setTimeout(exoFind, 200); });
+document.querySelector('#tabs [data-go=exo]')?.addEventListener('click', () => { if (exoState === 'idle') exoLoad(); else { renderExo(); exoFind(); } });
+if ($('#app').dataset.tab === 'exo') exoLoad();
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
