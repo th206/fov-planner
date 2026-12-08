@@ -104,6 +104,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     #measureBox { left: 8px; bottom: 44px; max-width: calc(100% - 12px); padding: 4px 8px; font-size: 11px; line-height: 1.4; background: rgba(10,13,20,.78); }
     #measureBox .mbig { font-size: 13px; } }
   main.measuring #aladin { cursor: crosshair; }
+  #annBtn.on { border-color: #8fd3ff; color: #8fd3ff; }
+  #annBox { position: absolute; left: 52px; top: 64px; z-index: 21; max-width: min(420px, calc(100% - 70px)); background: rgba(10,13,20,.85); border: 1px solid #8fd3ff88;
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.5; }
+  #annBox button { float: right; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; margin-left: 6px; }
+  #annBox .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 6px; vertical-align: middle; }
+  @media (max-width: 600px) { #annBox { top: auto; bottom: 44px; left: 8px; font-size: 11px; padding: 4px 8px; max-width: calc(100% - 12px); } }
   #targetCard { position: relative; }
   #targetCard .tgtsum { padding-right: 112px; }
   .installhint { position: fixed; left: 10px; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 80; display: flex; gap: 8px; align-items: center; justify-content: space-between;
@@ -237,6 +243,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
   .tag.good { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
   .tag.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+  .tag.exo { background: color-mix(in srgb, #ffa54a 22%, transparent); color: #ffb366; }
+  .exobonus { margin-top: 8px; padding: 6px 8px; border-left: 3px solid #ffa54a; background: color-mix(in srgb, #ffa54a 8%, transparent); border-radius: 4px; font-size: 13px; line-height: 1.45; }
+  .exobonus .icon { padding: 1px 8px; font-size: 12px; }
+  .exonow { color: #ffb366; }
   .tag.bad  { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
   #hud { position: absolute; left: 10px; bottom: 44px; background: rgba(10,13,20,.78); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 20; }
   .dustlbl { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; flex: none; }
@@ -469,7 +479,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>FOV Planner</b> is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-08</p>
+        <p class="note" id="appVersion">Version 2026-12-09</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -882,11 +892,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <input type="range" id="boost" min="0" max="100" step="1" aria-label="Faint detail boost">
       <label class="dustlbl" title="Show or hide your own photos (Gallery and My images) on the sky"><input type="checkbox" id="photosOn"> Photos</label>
       <span id="photoNav" class="photonav" hidden><button type="button" id="phPrev" title="Previous photo of this field">◀</button><span id="phLbl"></span><button type="button" id="phNext" title="Next photo of this field">▶</button><button type="button" id="phAll" title="Show all photos of this field on top of each other">all</button></span>
+      <label class="dustlbl" title="Mark stars with known exoplanets (NASA Exoplanet Archive, stars brighter than V 13.5). Orange: the planet transits, so you can catch its dip; grey: it does not."><input type="checkbox" id="exoOn"> Exoplanets</label>
       <label class="dustlbl" title="Glow of interstellar dust (IRAS 100 µm). Dark nebulae are dust clouds: they show up bright here, so you can see their shape and extent. Turns on by itself for dark nebulae; switching it by hand applies to this target only."><input type="checkbox" id="dustOn"> Dust</label>
+      <button type="button" id="annBtn" class="measurebtn" title="Label every known object inside your widest frame: deep-sky objects, named bright stars, comets and stars with exoplanets">✎ Annotate</button>
       <button type="button" id="measureBtn" class="measurebtn" title="Measure the angle between two points: tap a star or object, then a second one (Esc to stop)">⟷ Measure</button>
     </div>
     <div id="legend"></div>
     <div id="measureBox" hidden></div>
+    <div id="annBox" hidden></div>
     <div id="fatal"></div>
   </main>
 </div>
@@ -996,7 +1009,7 @@ function saveStore() {
   try {
     const txt = JSON.stringify({
       scopes: state.scopes, cams: state.cams, rigs: state.rigs, survey: state.survey,
-      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
+      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, exoMap: state.exoMap, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
     });
     localStorage.setItem(KEY, txt);
     if (txt !== lastSaved && typeof syncEdited === 'function') syncEdited();   // a real change: sync it
@@ -1018,6 +1031,7 @@ const state = {
   dust: saved.dust || 'auto',
   subLen: saved.subLen || 300,
   galOverlay: saved.galOverlay ?? true,
+  exoMap: saved.exoMap ?? true,
   places: saved.places || null,
   wish: saved.wish || [],
   done: saved.done || [],   // targets you've marked: [{key, label, at, not}] — not:true = 'not done yet' even if a photo of it is in your gallery
@@ -1115,6 +1129,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* ---------- Aladin ---------- */
 let aladin, rigOv, tgtOv, shOv, sharedRigs = [], sharedCenter = null;
+let exoData = null, exoState = 'idle', exoCat = null, annOn = false;   // exoplanets (NASA archive), loaded a few seconds after start
 async function initAladin() {
   await A.init;
   aladin = A.aladin('#aladin', {
@@ -1132,9 +1147,9 @@ async function initAladin() {
   aladin.on('positionChanged', (p) => {
     if (state.follow) state.center = [p.ra, p.dec];
     drawFrames(); updateHud();
-    if (!p.dragging) scheduleImageRefresh();
+    if (!p.dragging) { scheduleImageRefresh(); clearTimeout(exoMapUpdate.t); exoMapUpdate.t = setTimeout(exoMapUpdate, 400); }
   });
-  aladin.on('zoomChanged', () => { updateHud(); scheduleImageRefresh(); if (measure.pts.length) drawMeasure(); });
+  aladin.on('zoomChanged', () => { updateHud(); scheduleImageRefresh(); clearTimeout(exoMapUpdate.t); exoMapUpdate.t = setTimeout(exoMapUpdate, 400); if (measure.pts.length) drawMeasure(); });
   shownSurvey = effectiveSurvey(); drawFrames(); updateHud(); applyBoost(); applySurvey(); renderImageList();
   applyDust();
   probeMirrors();
@@ -1232,6 +1247,7 @@ function drawFrames() {
     const poly = oagPolygon(r, g, ra0, dec0); if (poly) rigOv.add(A.polygon(poly, { color: r.color, lineWidth: 1.5 }));
   }
   scheduleOag();
+  if (annOn) { clearTimeout(annotate.t); annotate.t = setTimeout(annotate, 700); }
   shOv?.removeAll();
   if (sharedRigs.length && sharedCenter) for (const r of sharedRigs) { const g = rigGeom(r); if (g) for (const poly of rigPolygons(r, g, sharedCenter[0], sharedCenter[1])) shOv.add(A.polygon(poly, { color: r.color, lineWidth: 2 })); }
   updateLegend();
@@ -4090,7 +4106,8 @@ function renderTonight() {
     const nm = c.name || c.alt.split(' · ')[0] || '';
     const short = (n) => n.split(/\s+/).find((w) => /\d/.test(w)) || n.split(/\s+/)[0];
     const rig = o.rig === 'any' ? ` · ${short(best.g.s.name)}` : '';
-    return `<option value="${k}" ${k === sel ? 'selected' : ''}>${k + 1}. ${it.done ? '✓ ' : ''}${esc(c.id)}${nm ? ' ' + esc(nm) : ''} — ${fitText(best.f)} · ${hours.toFixed(1)} h${esc(rig)}${best.swap ? ' · swap filter' : ''}${it.done ? ' · imaged' : ''}</option>`;
+    const ex = tnExo(it);
+    return `<option value="${k}" ${k === sel ? 'selected' : ''}>${k + 1}. ${it.done ? '✓ ' : ''}${ex.length ? '✦ ' : ''}${esc(c.id)}${nm ? ' ' + esc(nm) : ''} — ${fitText(best.f)} · ${hours.toFixed(1)} h${esc(rig)}${best.swap ? ' · swap filter' : ''}${it.done ? ' · imaged' : ''}${ex.length ? ' · ✦ exoplanet' : ''}</option>`;
   }).join('');
   const it = items[sel], { c, best, hours, peak, peakMs } = it, f = best.f;
   const fitTag = f.kind === 'fits' ? `<span class="tag good" title="The whole target fits; it spans this share of the frame">fits · ${Math.round(f.fill * 100)}% of frame</span>`
@@ -4103,6 +4120,7 @@ function renderTonight() {
       <div class="tn-l2">${TYPE_NAMES[c.t] || c.t} · ${size}${c.mag != null ? ` · mag ${c.mag}` : ''} · <b>${hours.toFixed(1)} h</b> · max ${Math.round(peak)}° at ${hhmm(peakMs)}${it.moonSensitive && it.moonSep < 180 ? ` · Moon ${Math.round(it.moonSep)}°` : ''}</div>
       <div class="tn-l2">${rigLine}</div>
       ${it.done ? `<div class="tn-l2"><span class="tag good">✓ imaged</span> ${it.done.manual ? `you marked it as imaged${it.done.at ? ` (${new Date(it.done.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}` : `already in your ${it.done.priv ? 'private images' : 'gallery'}: “${esc(it.done.title || it.done.target || '')}”${it.done.date ? ` (${esc(it.done.date)})` : ''}`} — ranked lower</div>` : ''}
+      ${tnExo(it).length ? `<div class="tn-l2">${exoBonusHtml(tnExo(it), c.id)}</div>` : ''}
       ${best.swap ? `<div class="tn-l2"><span class="tag warn">swap filter</span> ${esc(filterById(best.r.filter)?.name || 'your filter')} blocks most of a ${TYPE_GROUP[c.t] === 'cl' ? 'cluster' : 'galaxy'}'s light — use ${swapAdvice(best.g)}</div>` : ''}
     </div>`;
   $('#tnCount').textContent = `${items.length} target${items.length === 1 ? '' : 's'}`;
@@ -4110,6 +4128,13 @@ function renderTonight() {
   const gl = Object.fromEntries(GROUPS);
   $('#tnFilterSum').textContent = `Filters: ${o.types.map((g) => gl[g]).join(', ') || 'no types'} · ≥${o.minAlt}° · fill ≥${o.minFill}%${o.types.includes('pn') ? ` (planetaries ≥${o.minFillPn ?? 3}%)` : ''} · ≤${o.maxPanels} panel${o.maxPanels == 1 ? '' : 's'}${o.avoidMoon ? ' · avoid Moon' : ''}`;
   markLoaded();
+}
+function tnExo(it) {   // stars with planets inside the frame (or mosaic) Tonight suggests; cached per item
+  if (!exoData) return [];
+  if (it.exo) return it.exo;
+  const g = it.best.g, f = it.best.f, nc = f.kind === 'mosaic' ? f.nc : 1, nr = f.kind === 'mosaic' ? f.nr : 1;
+  const R = Math.hypot(g.w * (1 + (nc - 1) * g.step), g.h * (1 + (nr - 1) * g.step)) / 2 * 0.9;
+  return (it.exo = exoNear(it.c.ra, it.c.dec, R));
 }
 function swapAdvice(g) {          // the broadband filter to use instead, from the user's own filters when possible
   const kind = camKind(g.c), want = kind === 'mono' ? ['bb'] : ['lp', 'uvir'];
@@ -4186,7 +4211,8 @@ function renderTarget() {
       <dt>Magnitude</dt><dd>${mag != null ? (+mag).toFixed(1) + (t.mags.V != null ? ' V' : ' B') : '—'}</dd>
       <dt>Max altitude</dt><dd>${maxAlt > 0 ? maxAlt.toFixed(0) + '°' : 'never rises'} <span class="note">from your site</span></dd>
       <dt>Best season</dt><dd>${bestMonth(t.ra)} <span class="note">(midnight transit)</span></dd>
-    </dl>`;
+    </dl>
+    ${exoData ? exoBonusHtml(exoNear(t.ra, t.dec, Math.max(exoFrameR(), (state.size?.maj || 0) / 120)).filter((e) => !(t.aliases || []).includes(e.planets[0].name) && normId(e.host) !== normId(t.mainId || t.name || '')), normId(t.mainId || t.name)) : ''}`;
   $('#szMaj').value = z?.maj ? (+z.maj).toFixed(1) : '';
   $('#szMin').value = z?.min ? (+z.min).toFixed(1) : '';
   $('#szPa').value = z?.pa ? Math.round(z.pa) : '';
@@ -6361,6 +6387,36 @@ function seasonStrip(ra, dec) {
     return { m: d.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), h: usableHours(ra, dec, t0, 20 * 60e3).h };
   });
 }
+async function simbadField(ra0, dec0, R) {   // named extended objects SIMBAD knows in and around a frame circle (throws if SIMBAD is down)
+  const types = ['SNR', 'HII', 'PN', 'bub', 'DNe', 'RNe', 'EmO', 'GNe', 'OpC', 'GlC', 'Cl*', 'G', 'GiG', 'GiP', 'IG', 'PaG', 'SFR'];
+  const adql = `SELECT TOP 150 oid, main_id, ra, dec, otype, galdim_majaxis FROM basic WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra0.toFixed(4)}, ${dec0.toFixed(4)}, ${Math.min(10, R + 1.5).toFixed(3)})) = 1 AND otype IN (${types.map((t) => `'${t}'`).join(',')}) AND (galdim_majaxis IS NOT NULL OR otype IN ('SNR', 'PN', 'bub')) ORDER BY galdim_majaxis DESC`;
+  const NICE = ['NAME %', 'M %', 'NGC %', 'IC %', 'SH %', 'LBN %', 'LDN %', 'VDB %', 'Ced %', 'Barnard %', 'B %', 'PN A66 %', 'HBH %', 'VRO %', 'Simeis %', 'Gum %', 'RCW %', 'Cr %', 'Mel %', 'Stock %', 'Berkeley %', 'Trumpler %', 'King %', 'UGC %', 'PGC %'];
+  const rank = (id) => { const k = NICE.findIndex((p) => id.toUpperCase().startsWith(p.slice(0, -2).toUpperCase() + ' ')); return k < 0 ? 99 : k; };
+  const pretty = (id) => id.replace(/^NAME /, '').replace(/^SH\s+2-/, 'Sh2-').replace(/^HBH\s+/, 'HB ').replace(/^PN A66\s+/, 'Abell ').replace(/\s+/g, ' ').trim();
+  let base = [], alias = [];
+  {
+    base = (await tap(adql, 20000)).map((r) => ({ oid: r.oid, id: String(r.main_id).trim(), ra: r.ra, dec: r.dec, t: String(r.otype || '').trim(), maj: r.galdim_majaxis, d: angSep(ra0, dec0, r.ra, r.dec) }))
+      .filter((x) => x.d <= R + (x.maj ? x.maj / 120 * 0.8 : 0));
+    if (base.length) alias = await tap(`SELECT oidref, id FROM ident WHERE oidref IN (${base.map((x) => x.oid).join(',')}) AND (${NICE.map((p) => `id LIKE '${p}'`).join(' OR ')})`, 20000);
+  }
+  const names = new Map();
+  for (const a of alias) { const l = names.get(a.oidref) || []; l.push(String(a.id).trim()); names.set(a.oidref, l); }
+  return base.map((x) => {
+    const al = (names.get(x.oid) || []).sort((a, b) => rank(a) - rank(b));
+    const snr = x.t === 'SNR' && (() => { for (const n of [x.id, ...al]) { const m = n.match(/G(\d+\.\d)([+-])0*(\d+\.\d)/); if (m && OPTICAL_SNR[`${+m[1]}${m[2]}${+m[3]}`]) return OPTICAL_SNR[`${+m[1]}${m[2]}${+m[3]}`]; } return null; })();
+    const nice = al.length ? pretty(al[0]) : null;
+    return { ...x, label: snr ? `${snr} (${x.id})` : nice ? (normId(x.id) !== nice ? `${nice} (${normId(x.id)})` : nice) : normId(x.id), named: !!(snr || nice), all: [x.id, ...al] };
+  });
+}
+function exoHereHtml(ra0, dec0, R) {   // "What's in the frame?": stars with known planets
+  if (!exoData) return exoState === 'loading' ? '<div class="note" style="margin-top:6px">Still loading the exoplanet list…</div>' : '';
+  const list = exoNear(ra0, dec0, R); if (!list.length) return '';
+  return `<div style="margin-top:8px"><b style="color:var(--text)">✦ Bonus: stars with exoplanets</b> <span class="note">(NASA Exoplanet Archive)</span></div><ul class="herelist">`
+    + list.slice(0, 12).map((e) => `<li><b>${esc(e.host)}</b> <span class="note">${e.v != null ? `V ${e.v.toFixed(1)} · ` : ''}${(e.d * 60).toFixed(0)}′ from centre</span>
+      <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in the Exo tab">Exo ▸</button><br>`
+      + e.planets.map((p) => `<span class="note"><b>${esc(p.name)}</b>: ${exoInfo(p)}${p.tran ? ' · ' + exoWhen(p) : ''}</span>`).join('<br>') + '</li>').join('')
+    + `</ul>${list.length > 12 ? `<div class="note">… and ${list.length - 12} more.</div>` : ''}`;
+}
 async function whatsHere() {
   const out = $('#hereOut'); out.hidden = false;
   const rigs = state.rigs.filter((r) => r.on).map((r) => rigGeom(r)).filter(Boolean);
@@ -6386,31 +6442,17 @@ async function whatsHere() {
   out.innerHTML = `<b style="color:var(--text)">In the frame</b> <span class="note">(${fmtAngle(R * 2)} circle around ${raHms(ra0)} ${decDms(dec0)})</span>`
     + fieldHtml
     + (local.length ? `<ul class="herelist">${localHtml}</ul>` : '<div>Nothing from the built-in catalogue here.</div>')
+    + exoHereHtml(ra0, dec0, R)
     + (extState === 'failed' ? '<div class="note">The dark/bright nebula and supernova-remnant lists could not be loaded, so faint large objects may be missing.</div>' : '')
     + '<div id="hereSim" class="note" style="margin-top:6px">Asking SIMBAD for more…</div>';
   // SIMBAD: extended objects with centres in a wider circle; big ones (with a size) count if they reach into the frame.
   // Unsized SIMBAD entries are mostly survey blobs, so only SNRs, planetaries and bubbles are kept without a size,
   // and an object needs a name imagers use (NGC, Sh2, LBN, HB …) unless it is a remnant or planetary.
-  const types = ['SNR', 'HII', 'PN', 'bub', 'DNe', 'RNe', 'EmO', 'GNe', 'OpC', 'GlC', 'Cl*', 'G', 'GiG', 'GiP', 'IG', 'PaG', 'SFR'];
-  const adql = `SELECT TOP 150 oid, main_id, ra, dec, otype, galdim_majaxis FROM basic WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra0.toFixed(4)}, ${dec0.toFixed(4)}, ${Math.min(10, R + 1.5).toFixed(3)})) = 1 AND otype IN (${types.map((t) => `'${t}'`).join(',')}) AND (galdim_majaxis IS NOT NULL OR otype IN ('SNR', 'PN', 'bub')) ORDER BY galdim_majaxis DESC`;
-  const NICE = ['NAME %', 'M %', 'NGC %', 'IC %', 'SH %', 'LBN %', 'LDN %', 'VDB %', 'Ced %', 'Barnard %', 'B %', 'PN A66 %', 'HBH %', 'VRO %', 'Simeis %', 'Gum %', 'RCW %', 'Cr %', 'Mel %', 'Stock %', 'Berkeley %', 'Trumpler %', 'King %', 'UGC %', 'PGC %'];
-  const rank = (id) => { const k = NICE.findIndex((p) => id.toUpperCase().startsWith(p.slice(0, -2).toUpperCase() + ' ')); return k < 0 ? 99 : k; };
   const pretty = (id) => id.replace(/^NAME /, '').replace(/^SH\s+2-/, 'Sh2-').replace(/^HBH\s+/, 'HB ').replace(/^PN A66\s+/, 'Abell ').replace(/\s+/g, ' ').trim();
-  let base = [], alias = [];
-  try {
-    base = (await tap(adql, 20000)).map((r) => ({ oid: r.oid, id: String(r.main_id).trim(), ra: r.ra, dec: r.dec, t: String(r.otype || '').trim(), maj: r.galdim_majaxis, d: angSep(ra0, dec0, r.ra, r.dec) }))
-      .filter((x) => x.d <= R + (x.maj ? x.maj / 120 * 0.8 : 0));
-    if (base.length) alias = await tap(`SELECT oidref, id FROM ident WHERE oidref IN (${base.map((x) => x.oid).join(',')}) AND (${NICE.map((p) => `id LIKE '${p}'`).join(' OR ')})`, 20000);
-  } catch { const el = $('#hereSim'); if (el) el.textContent = 'SIMBAD did not answer; only the built-in catalogue is shown.'; return; }
-  const names = new Map();
-  for (const a of alias) { const l = names.get(a.oidref) || []; l.push(String(a.id).trim()); names.set(a.oidref, l); }
+  let all;
+  try { all = await simbadField(ra0, dec0, R); } catch { const el = $('#hereSim'); if (el) el.textContent = 'SIMBAD did not answer; only the built-in catalogue is shown.'; return; }
   const seen = new Set(local.flatMap(({ c }) => [c.id, ...(c.alt || '').split(' · ')].map((n) => normId(n).toLowerCase())));
-  const sim = base.map((x) => {
-    const al = (names.get(x.oid) || []).sort((a, b) => rank(a) - rank(b));
-    const snr = x.t === 'SNR' && (() => { for (const n of [x.id, ...al]) { const m = n.match(/G(\d+\.\d)([+-])0*(\d+\.\d)/); if (m && OPTICAL_SNR[`${+m[1]}${m[2]}${+m[3]}`]) return OPTICAL_SNR[`${+m[1]}${m[2]}${+m[3]}`]; } return null; })();
-    const nice = al.length ? pretty(al[0]) : null;
-    return { ...x, label: snr ? `${snr} (${x.id})` : nice ? (normId(x.id) !== nice ? `${nice} (${normId(x.id)})` : nice) : normId(x.id), named: !!(snr || nice), all: [x.id, ...al] };
-  }).filter((x) => (x.named || ['SNR', 'PN'].includes(x.t)) && !x.all.some((n) => seen.has(normId(n).toLowerCase()) || seen.has(pretty(n).toLowerCase())))
+  const sim = all.filter((x) => (x.named || ['SNR', 'PN'].includes(x.t)) && !x.all.some((n) => seen.has(normId(n).toLowerCase()) || seen.has(pretty(n).toLowerCase())))
     .sort((a, b) => (b.maj || 30) - (a.maj || 30)).slice(0, 30);
   const el = $('#hereSim'); if (!el) return;
   el.innerHTML = sim.length ? `<b style="color:var(--text)">Also in SIMBAD</b><ul class="herelist">${sim.map((x) => row(x.label, `${esc(SIMBAD_TYPE[x.t] || x.t)}${x.maj ? ` · ${x.maj >= 60 ? (x.maj / 60).toFixed(1) + '°' : Math.round(x.maj) + '′'}` : ''}`, x.d, 'q:' + x.id, x.ra, x.dec)).join('')}</ul>`
@@ -6920,7 +6962,7 @@ $('#addCam').addEventListener('click', () => $('#camTbl tbody').insertAdjacentHT
 $('#eqDlg').addEventListener('click', (e) => { if (e.target.matches('[data-del]')) e.target.closest('tr').remove(); });
 
 /* ---------- Backup: export / import ---------- */
-const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
+const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
 const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataUrlToBlob = async (u) => (await fetch(u)).blob();
 function downloadFile(name, text) {
@@ -7396,7 +7438,6 @@ setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $(
   if (standalone) track('app/standalone', true);
 }
 /* ---------- ◐ Exoplanets: transit predictions from the NASA Exoplanet Archive (via /api/exo, cached a day) ---------- */
-let exoData = null, exoState = 'idle';
 async function exoLoad() {
   if (exoState === 'loading' || exoState === 'done') return;
   exoState = 'loading';
@@ -7411,7 +7452,153 @@ async function exoLoad() {
     exoState = 'done';
   } catch { exoState = 'failed'; }
   renderExo();
+  if (exoState === 'done') { try { if (state.target) renderTarget(); if (tnCache) renderTonight(); exoMapUpdate(); if (!$('#hereOut').hidden) whatsHere(); } catch (e) { console.warn(e); } }
 }
+// ---- exoplanet "bonus": hosts near a target, on the map, in the frame and in Tonight's list
+function exoNear(ra, dec, R) {   // stars with planets within R degrees, one entry per star; transiting / bright first
+  if (!exoData) return [];
+  const by = new Map();
+  for (const p of exoData) {
+    if (Math.abs(p.dec - dec) > R) continue;
+    const d = angSep(ra, dec, p.ra, p.dec); if (d > R) continue;
+    const e = by.get(p.host) || { host: p.host, ra: p.ra, dec: p.dec, v: p.v, d, planets: [] }; e.planets.push(p); by.set(p.host, e);
+  }
+  for (const e of by.values()) { e.planets.sort((a, b) => (b.tran - a.tran) || (b.depth || 0) - (a.depth || 0)); e.tran = e.planets[0].tran; }
+  return [...by.values()].sort((a, b) => (b.tran - a.tran) || (a.v ?? 99) - (b.v ?? 99));
+}
+function exoNextGood(p, days = 30) {   // first transit fully in darkness and high enough
+  if (!p.tran) return null;
+  const now = Date.now();
+  for (const t of exoTransits(p, now - 3 * 3600e3, now + days * 864e5)) if (t.end > now && exoVis(p, t).full) return t;
+  return null;
+}
+function exoFrameR() {   // half-diagonal of the largest rig frame that is on, else half a degree
+  const g = state.rigs.filter((r) => r.on).map((r) => rigGeom(r)).filter(Boolean);
+  return g.length ? Math.max(...g.map((x) => Math.hypot(x.mw, x.mh) / 2)) : 0.5;
+}
+function exoPlanetsTxt(e) { return e.planets.map((p) => esc(p.name)).join(', '); }
+function exoInfo(p) {   // "transits · dip 2.4 % · V 7.7"
+  return [p.tran ? 'transits' : `found by ${esc((p.method || '?').toLowerCase())}`, p.tran && p.depth ? `dip ${p.depth < 0.1 ? p.depth.toFixed(2) : p.depth.toFixed(1)} %` : '', p.P ? `orbit ${p.P < 2 ? (p.P * 24).toFixed(1) + ' h' : p.P.toFixed(1) + ' d'}` : ''].filter(Boolean).join(' · ');
+}
+function exoWhen(p) {   // "next transit you can watch: Sat 12 Dec 21:10–23:00"
+  const t = exoNextGood(p); if (!t) return p.tran ? 'no fully observable transit in the next 30 days' : '';
+  const tonight = t.start - Date.now() < 18 * 3600e3;
+  return `${tonight ? '<b class="exonow">transit tonight</b>' : 'next transit'} ${exoDay(t.mid).replace('night of ', '')} ${hhmms(t.start)}–${hhmms(t.end)}`;
+}
+function exoBonusHtml(list, from, link = true) {   // the "bonus" line used on the Target card and in Tonight
+  if (!list.length) return '';
+  const e = list[0], p = e.planets[0], dist = e.d * 60 < 1 ? 'right at the centre' : `${e.d * 60 < 60 ? Math.round(e.d * 60) + '′' : (e.d).toFixed(1) + '°'} from ${esc(from)}`;
+  const more = list.length > 1 ? ` <span class="note">+ ${list.length - 1} more star${list.length > 2 ? 's' : ''} with planets in the frame</span>` : '';
+  const when = exoWhen(p);
+  return `<div class="exobonus"><span class="tag exo">✦ bonus</span> Exoplanet nearby: <b>${exoPlanetsTxt(e)}</b> around ${esc(e.host)}${e.v != null ? ` (V ${e.v.toFixed(1)})` : ''}, ${dist}.
+    <span class="note">${exoInfo(p)}${when ? ' · ' + when : ''}</span>${more}${link ? ` <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in the Exo tab">Exo ▸</button>` : ''}</div>`;
+}
+function exoMapUpdate() {
+  if (!aladin || !window.A) return;
+  const on = !!state.exoMap && !!exoData;
+  if (!exoCat) {
+    if (!on) return;
+    const mk = (name, color, lc) => { const c = A.catalog({ name, sourceSize: 16, color, shape: 'circle', displayLabel: true, labelColumn: 'planets', labelColor: lc, labelFont: '11px sans-serif' }); aladin.addCatalog(c); return c; };
+    exoCat = { t: mk('Exoplanet hosts (transiting)', '#ffa54a', '#ffc58a'), n: mk('Exoplanet hosts', '#9aa4b2', '#c3cad4') };
+  }
+  for (const c of [exoCat.t, exoCat.n]) { c.removeAll?.() ?? c.clear?.(); on ? c.show?.() : c.hide?.(); }
+  if (!on) return;
+  const [ra0, dec0] = aladin.getRaDec(), fov = Math.max(...[].concat(aladin.getFov())), R = Math.min(30, fov * 0.8);
+  if (fov > 40) return;   // whole-sky views: too many labels to be useful
+  const near = exoNear(ra0, dec0, R).slice(0, 300), src = (e) => A.source(e.ra, e.dec, { planets: e.planets.map((p) => p.name).join(', '), star: e.host, V: e.v != null ? e.v.toFixed(1) : '', transits: e.tran ? 'yes' : 'no' });
+  exoCat.t.addSources?.(near.filter((e) => e.tran).map(src));
+  exoCat.n.addSources?.(near.filter((e) => !e.tran).map(src));
+}
+$('#exoOn').checked = !!state.exoMap;
+$('#exoOn').addEventListener('change', (e) => { state.exoMap = e.target.checked; saveStore(); if (state.exoMap && exoState === 'idle') exoLoad(); exoMapUpdate(); track('exomap/' + (state.exoMap ? 'on' : 'off')); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-exoq]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  setTab('exo'); $('#exoQ').value = b.dataset.exoq; exoFind();
+  requestAnimationFrame(() => $('#exoFound')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+}, true);
+setTimeout(() => { if (exoState === 'idle') exoLoad(); }, 2500);
+/* ---------- Annotate: label every known object inside the widest frame ---------- */
+let annLayers = null;
+const annMemo = new Map();
+const GREEK = { alf: 'α', bet: 'β', gam: 'γ', del: 'δ', eps: 'ε', zet: 'ζ', eta: 'η', tet: 'θ', iot: 'ι', kap: 'κ', lam: 'λ', mu: 'μ', nu: 'ν', ksi: 'ξ', omi: 'ο', pi: 'π', rho: 'ρ', sig: 'σ', tau: 'τ', ups: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', ome: 'ω' };
+function starLabel(id) {   // "* alf Lyr" -> "α Lyr", "* 61 Cyg" -> "61 Cyg"
+  return String(id).trim().replace(/^V\*\s+/, '').replace(/^\*\*?\s+/, '').replace(/^([a-z]{2,3})(\d*)\s+/, (m, g, n) => GREEK[g] ? GREEK[g] + (n ? n : '') + ' ' : m).replace(/\s+/g, ' ');
+}
+function annRig() {   // the widest rig that is switched on (by area, mosaics included)
+  return state.rigs.filter((r) => r.on).map((r) => ({ r, g: rigGeom(r) })).filter((x) => x.g).sort((a, b) => b.g.mw * b.g.mh - a.g.mw * a.g.mh)[0];
+}
+function annInside(r, g, ra0, dec0, ra, dec, padDeg = 0) {   // inside the (rotated, mosaic) frame, with an allowance for an object's size
+  if (angSep(ra0, dec0, ra, dec) > 60) return false;
+  const [x, y] = rot(proj(ra0, dec0, ra, dec), -(r.rot || 0) * D2R), pad = padDeg * D2R;
+  const sx = 2 * g.hx * g.step, sy = 2 * g.hy * g.step;
+  return Math.abs(x) <= g.hx + (r.cols - 1) / 2 * sx + pad && Math.abs(y) <= g.hy + (r.rows - 1) / 2 * sy + pad;
+}
+async function annStars(ra0, dec0, R, vmax) {   // named / bright stars from SIMBAD
+  const adql = `SELECT TOP 80 oid, main_id, ra, dec, flux FROM basic JOIN flux ON flux.oidref = basic.oid WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra0.toFixed(4)}, ${dec0.toFixed(4)}, ${R.toFixed(3)})) = 1 AND flux.filter = 'V' AND flux.flux < ${vmax} ORDER BY flux`;
+  const rows = await tap(adql, 20000);
+  let names = [];
+  if (rows.length) names = await tap(`SELECT oidref, id FROM ident WHERE oidref IN (${rows.map((r) => r.oid).join(',')}) AND (id LIKE 'NAME %' OR id LIKE '* %')`, 20000).catch(() => []);
+  const nm = new Map();
+  for (const n of names) { const id = String(n.id).trim(), o = nm.get(n.oidref) || {}; if (id.startsWith('NAME ')) o.name = o.name || id.slice(5); else o.bay = o.bay || id; nm.set(n.oidref, o); }
+  return rows.map((r) => { const o = nm.get(r.oid) || {}; const id = String(r.main_id).trim(); return { ra: r.ra, dec: r.dec, v: r.flux, label: o.name ? `${o.name}${o.bay ? ' (' + starLabel(o.bay) + ')' : ''}` : starLabel(o.bay || id) }; });
+}
+async function annotate() {
+  if (!annOn || !aladin) return;
+  const seq = (annotate.seq = (annotate.seq || 0) + 1), box = $('#annBox');
+  const w = annRig();
+  if (!w) { box.hidden = false; box.innerHTML = '<button type="button" id="annClose">✕</button>Turn on a rig first: the labels cover its frame.'; annClear(); return; }
+  const { r, g } = w, [ra0, dec0] = state.center;
+  const R = Math.hypot(g.mw, g.mh) / 2, big = R > 2.5;
+  box.hidden = false; box.innerHTML = `<button type="button" id="annClose">✕</button>Labelling the <b>${esc(g.s.name)}</b> frame…`;
+  const key = `${ra0.toFixed(2)},${dec0.toFixed(2)},${R.toFixed(2)}`;
+  // what we have at hand straight away
+  const dso = CAT.filter((c) => annInside(r, g, ra0, dec0, c.ra, c.dec, (c.maj || 0) / 120 * 0.6))
+    .map((c) => ({ ra: c.ra, dec: c.dec, maj: c.maj, min: c.min, pa: c.pa, label: `${c.id}${c.name ? ' ' + c.name : ''}`, names: [c.id, ...(c.alt || '').split(' · ')] }));
+  const when = (() => { const { t0, t1 } = nightWindow(); const now = Date.now(); return now > t0 && now < t1 ? now : (t0 + t1) / 2; })();
+  if (!cometList) await loadComets().catch(() => {});
+  const comets = (cometList || []).map((c) => ({ c, p: cometRaDec(c, when) })).filter((x) => x.p.mag != null && x.p.mag <= 16 && annInside(r, g, ra0, dec0, x.p.ra, x.p.dec))
+    .map((x) => ({ ra: x.p.ra, dec: x.p.dec, label: `${x.c.name} (mag ~${x.p.mag.toFixed(1)}, ${hhmms(when)})` }));
+  if (exoState === 'idle') await exoLoad();
+  const exo = exoNear(ra0, dec0, R).filter((e) => annInside(r, g, ra0, dec0, e.ra, e.dec)).map((e) => ({ ra: e.ra, dec: e.dec, tran: e.tran, label: `${e.planets.map((p) => p.name).join(', ')}${e.tran ? ' ✦' : ''}` }));
+  // SIMBAD: more deep-sky objects and the named stars (cached per field)
+  let extra = annMemo.get(key);
+  if (!extra) {
+    const [sim, stars] = await Promise.all([simbadField(ra0, dec0, R).catch(() => null), annStars(ra0, dec0, R, big ? 5.5 : R > 0.8 ? 7.5 : 9).catch(() => null)]);
+    extra = { sim, stars }; if (sim && stars) { annMemo.set(key, extra); if (annMemo.size > 30) annMemo.delete(annMemo.keys().next().value); }
+  }
+  if (seq !== annotate.seq || !annOn) return;
+  const seen = new Set(dso.flatMap((d) => d.names.map((n) => normId(n).toLowerCase())));
+  const sim = (extra.sim || []).filter((x) => (x.named || ['SNR', 'PN'].includes(x.t)) && !x.all.some((n) => seen.has(normId(n).toLowerCase())) && annInside(r, g, ra0, dec0, x.ra, x.dec, (x.maj || 0) / 120 * 0.6))
+    .sort((a, b) => (b.maj || 0) - (a.maj || 0)).slice(0, 60).map((x) => ({ ra: x.ra, dec: x.dec, maj: x.maj, min: x.maj, pa: 0, label: x.label.replace(/ \(.*\)$/, '') }));
+  const stars = (extra.stars || []).filter((s) => annInside(r, g, ra0, dec0, s.ra, s.dec)).slice(0, 40);
+  annDraw({ dso: [...dso, ...sim], stars, comets, exo });
+  const k = (c) => `<span class="k" style="background:${c}"></span>`;
+  box.innerHTML = `<button type="button" id="annClose" title="Remove the labels">✕</button><b>${esc(g.s.name)}</b> frame:
+    ${k('#8fd3ff')}${dso.length + sim.length} deep-sky ${k('#ffffff')}${stars.length} star${stars.length === 1 ? '' : 's'} ${k('#7CFC00')}${comets.length} comet${comets.length === 1 ? '' : 's'} ${k('#ffa54a')}${exo.length} exoplanet host${exo.length === 1 ? '' : 's'}`
+    + (extra.sim && extra.stars ? '' : '<br><span class="note">SIMBAD did not answer, so only the built-in catalogue, comets and exoplanets are shown.</span>');
+  track('annotate');
+}
+function annClear() { if (!annLayers) return; annLayers.ov.removeAll(); for (const c of annLayers.cats) c.removeAll?.() ?? c.clear?.(); }
+function annDraw({ dso, stars, comets, exo }) {
+  if (!annLayers) {
+    const ov = A.graphicOverlay({ color: '#8fd3ff', lineWidth: 1, name: 'Annotations' }); aladin.addOverlay(ov);
+    const mk = (name, color, shape, size) => { const c = A.catalog({ name, sourceSize: size, color, shape, displayLabel: true, labelColumn: 'label', labelColor: color, labelFont: '12px sans-serif' }); aladin.addCatalog(c); return c; };
+    annLayers = { ov, dso: mk('Labels: deep sky', '#8fd3ff', 'circle', 6), stars: mk('Labels: stars', '#ffffff', 'cross', 10), comets: mk('Labels: comets', '#7CFC00', 'rhomb', 14), exo: mk('Labels: exoplanet hosts', '#ffa54a', 'circle', 16) };
+    annLayers.cats = [annLayers.dso, annLayers.stars, annLayers.comets, annLayers.exo];
+  }
+  annClear();
+  for (const d of dso) if (d.maj >= 1.5) annLayers.ov.add(A.polygon(ellipsePoints(d.ra, d.dec, d.maj, d.min || d.maj, d.pa || 0, 48), { color: '#8fd3ff', lineWidth: 1 }));
+  const add = (cat, list) => cat.addSources?.(list.map((x) => A.source(x.ra, x.dec, { label: x.label })));
+  add(annLayers.dso, dso); add(annLayers.stars, stars); add(annLayers.comets, comets); if (!state.exoMap) add(annLayers.exo, exo);   // with the Exoplanets layer on, those stars are labelled already
+}
+function setAnnotate(on) {
+  annOn = on; $('#annBtn').classList.toggle('on', on);
+  if (on) annotate(); else { $('#annBox').hidden = true; annClear(); }
+}
+$('#annBtn').addEventListener('click', () => setAnnotate(!annOn));
+$('#annBox').addEventListener('click', (e) => { if (e.target.id === 'annClose') setAnnotate(false); });
+
 const jdOf = (ms) => ms / 864e5 + 2440587.5, msOfJd = (jd) => (jd - 2440587.5) * 864e5;
 function exoTransits(p, fromMs, toMs) {   // all transits whose middle falls between the two times
   if (!p.P || !p.T0 || !p.dur) return [];
