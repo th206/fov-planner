@@ -480,7 +480,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-09d</p>
+        <p class="note" id="appVersion">Version 2026-12-10</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -970,25 +970,20 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const $ = (s) => document.querySelector(s);
 
 /* ---------- Defaults ---------- */
-const DEFAULT_SCOPES = [
-  { id: 'n10',  name: '10" f/4 Newtonian',      fl: 1000, ap: 254 },
-  { id: 'c925', name: 'C9.25 + 0.6× reducer',   fl: 1350, ap: 235 },
-  { id: 'n6',   name: '6" f/4 Newtonian',       fl: 600,  ap: 150 },
-  { id: 'z61',  name: 'William Optics Z61',     fl: 370,  ap: 61 },
-  { id: 'rok',  name: 'Rokinon 135mm f/2',      fl: 135,  ap: 67.5 },
+const DEFAULT_SCOPES = [   // generic starter gear for a first visit: replace it with your own under Gear → Equipment
+  { id: 'ex80',  name: '80 mm f/6 refractor (example)',   fl: 480,  ap: 80 },
+  { id: 'ex8n',  name: '8" f/5 Newtonian (example)',      fl: 1000, ap: 203 },
+  { id: 'ex135', name: '135 mm f/2 lens (example)',       fl: 135,  ap: 67.5 },
 ];
 const DEFAULT_CAMS = [
-  { id: 'a1600', name: 'ASI1600MM',     wpx: 4656, hpx: 3520, px: 3.80 },
-  { id: 'a2600', name: 'ASI2600MM Pro', wpx: 6248, hpx: 4176, px: 3.76 },
-  { id: 'a294',  name: 'ASI294MC Pro',  wpx: 4144, hpx: 2822, px: 4.63 },
-  { id: 'a533',  name: 'ASI533MC Pro',  wpx: 3008, hpx: 3008, px: 3.76 },
+  { id: 'exapsc', name: 'APS-C colour astro camera (example)', wpx: 6248, hpx: 4176, px: 3.76 },
+  { id: 'exsq',   name: 'Square 1" colour camera (example)',   wpx: 3008, hpx: 3008, px: 3.76 },
 ];
 const COLORS = ['#ff5d5d', '#4fd1ff', '#ffd24f', '#7dff8a', '#c58bff', '#ff9f43', '#ff6fd8'];
 const newId = () => Math.random().toString(36).slice(2, 9);
 const DEFAULT_RIGS = [
-  { scope: 'n10',  cam: 'a2600' },
-  { scope: 'c925', cam: 'a533' },
-  { scope: 'z61',  cam: 'a294' },
+  { scope: 'ex80', cam: 'exapsc' },
+  { scope: 'ex8n', cam: 'exsq' },
 ].map((r, i) => ({ id: newId(), factor: 1, rot: 0, cols: 1, rows: 1, overlap: 15, color: COLORS[i], on: true, ...r }));
 
 const QUICK = ['M31', 'M42', 'M33', 'M51', 'M101', 'NGC 7000', 'IC 1396', 'NGC 6960', 'NGC 2237', 'IC 1805', 'M16', 'NGC 6888', 'Horsehead Nebula'];
