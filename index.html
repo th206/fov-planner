@@ -480,7 +480,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-10</p>
+        <p class="note" id="appVersion">Version 2026-12-11</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1821,6 +1821,8 @@ async function search(q) {
     // prefer the curated catalog size (SIMBAD sizes for large nebulae are often far too small)
     const co = CAT_INDEX.get(catKey(t.mainId || '')) || CAT_INDEX.get(catKey(q));
     let size = co && !t.coordsOnly && angSep(co.ra, co.dec, t.ra, t.dec) < 1 ? { maj: co.maj, min: co.min, pa: co.pa, src: 'catalog' } : (t.size || null);
+    // planetary nebulae: SIMBAD's V is the central star (M27: 14.1), so use the nebula's own magnitude from the catalogue
+    if (co && co.mag != null && !t.coordsOnly && angSep(co.ra, co.dec, t.ra, t.dec) < 1 && (/^PN/.test(t.otype || '') || t.mags.V == null)) { t.mags = { V: co.mag }; }
     if (!size && t.mainId) {
       const fb = SIZE_FALLBACK[normId(t.mainId)] || SIZE_FALLBACK[normId(q).toUpperCase().replace(/^(M|NGC|IC|B)\s*/, '$1 ')];
       if (fb) size = { maj: fb[0], min: fb[1], pa: fb[2], src: 'approx.' };
@@ -5218,7 +5220,10 @@ function renderGo(g) {
   const html = (g ? `<span class="go ${cls}">${word}</span>` : '') + `<div>${g ? `<b style="color:var(--text)">${g.text}</b><br>` : ''}<span class="note">${night}${moon}</span></div>`;
   for (const id of ['#goBox', '#goBoxT']) { const el = $(id); if (el) el.innerHTML = html; }
 }
-function renderVerdict({ hours, val, gustAt, tz, t, cmpSpread, illum, Cm }) {
+// Wind: most imagers call it a night above ~10 mph (16 km/h) of steady wind, or shoot only with a car or windbreak as shelter.
+const WIND_OK = 16, WIND_BAD = 30, GUST_OK = 28;   // km/h: steady wind for GO, steady wind that rules the hour out, gusts for GO
+function renderVerdict({ hours, val, gustAt, windAt, tz, t, cmpSpread, illum, Cm }) {
+  windAt = windAt || ((ms) => val('wind_speed_10m', ms) ?? undefined);
   // cloud for the verdict: the middle of the four models (your chosen one plus ECMWF, ICON, GFS), so one outlier can't flip the night
   const cloudAll = (ms) => [val('cloud_cover', ms), ...(Cm ? CMP_MODELS.map((m) => Cm('cloud_cover_' + m.id, ms)) : [])].filter((x) => x != null);
   const cloudAt = (ms) => { const v = cloudAll(ms).sort((a, b) => a - b); return v.length >= 3 ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : v[0] ?? null; };
@@ -5243,11 +5248,12 @@ function renderVerdict({ hours, val, gustAt, tz, t, cmpSpread, illum, Cm }) {
       if (t && (!(h.tAlt >= minAlt) || h.tBlocked)) fails.push('low');
       if (cl != null && cl >= 60) fails.push('cloud');
       if ((mm != null && mm >= 0.1) || (rp != null && rp >= 50)) fails.push('rain');
-      if (gu != null && gu > lim * 1.3) fails.push('wind');
+      const ws = windAt(h.ms);
+      if ((gu != null && gu > lim * 1.3) || (ws != null && ws > WIND_BAD)) fails.push('wind');
       if (see != null && see > 4) fails.push('seeing');
       fails.forEach((f) => { why[f] = (why[f] || 0) + 1; });
       if (fails.length) return 0;
-      const marg = (cl != null && cl >= 30) || (gu != null && gu > lim) || (see != null && see > 2.8) || (rp != null && rp >= 25);
+      const marg = (cl != null && cl >= 30) || (gu != null && gu > lim) || (ws != null && ws > WIND_OK) || (see != null && see > 2.8) || (rp != null && rp >= 25);
       return marg ? 1 : 2;
     });
     // longest run of good hours; if none, of usable (good or marginal) hours
@@ -5266,10 +5272,10 @@ function renderVerdict({ hours, val, gustAt, tz, t, cmpSpread, illum, Cm }) {
     const cl = Math.max(...span.map((h) => cloudAt(h.ms) ?? 0));
     const sees = span.map((h) => (t && h.tAlt > 10 ? h.tSee : h.see?.total)).filter((x) => x != null).sort((x, y) => x - y);
     const seeMed = sees.length ? sees[Math.floor(sees.length / 2)] : null;
-    const gmax = Math.max(...span.map((h) => gustAt(h.ms) ?? 0));
+    const gmax = Math.max(...span.map((h) => gustAt(h.ms) ?? 0)), wmax = Math.max(...span.map((h) => windAt(h.ms) ?? 0));
     const bits = [cl < 20 ? 'clear' : cl < 50 ? `cloud to ${Math.round(cl)}%` : `cloudy at times`,
       seeMed != null ? `seeing ${seeMed.toFixed(1)}″` : null,
-      gmax ? (gmax <= lim ? 'wind OK' : `gusts ${Math.round(gmax)} km/h`) : null].filter(Boolean).join(' · ');
+      gmax || wmax ? (gmax <= lim && wmax <= WIND_OK ? 'wind OK' : `wind ${Math.round(wmax)} km/h, gusts ${Math.round(gmax)}`) : null].filter(Boolean).join(' · ');
     const end = span[span.length - 1].ms + 3600e3;
     lines.push(`${dot}<b>${name}</b> <span class="tag ${kind === 'good' ? 'good' : 'warn'}">${kind === 'good' ? 'good' : 'marginal'} ${hhmm(span[0].ms)}–${hhmm(end)} (${n} h)</span> <span class="note">${bits}</span>`);
   }
@@ -5287,11 +5293,12 @@ function renderVerdict({ hours, val, gustAt, tz, t, cmpSpread, illum, Cm }) {
     const f = [];
     if (cl != null && cl >= 60) f.push('cloud');
     if ((mm != null && mm >= 0.1) || (rp != null && rp >= 50)) f.push('rain');
-    if (gu != null && gu > lim * 1.3) f.push('wind');
+    const ws = windAt(h.ms);
+    if ((gu != null && gu > lim * 1.3) || (ws != null && ws > WIND_BAD)) f.push('wind');
     if (see != null && see > 4) f.push('seeing');
     f.forEach((k) => { skyWhy[k] = (skyWhy[k] || 0) + 1; });
     if (f.length) return 0;
-    return (cl != null && cl >= 30) || (gu != null && gu > lim) || (see != null && see > 2.8) || (rp != null && rp >= 25) ? 1 : 2;
+    return (cl != null && cl >= 30) || (gu != null && gu > Math.min(lim, GUST_OK)) || (ws != null && ws > WIND_OK) || (see != null && see > 2.8) || (rp != null && rp >= 25) ? 1 : 2;
   });
   const runOf = (minG) => { let best = [0, -1, -1], s0 = -1; sg.forEach((v, k) => { if (v >= minG) { if (s0 < 0) s0 = k; if (k - s0 + 1 > best[0]) best = [k - s0 + 1, s0, k]; } else s0 = -1; }); return best; };
   let [sn, sa, sb] = runOf(2), skind = 'good';
@@ -5301,12 +5308,15 @@ function renderVerdict({ hours, val, gustAt, tz, t, cmpSpread, illum, Cm }) {
   if (!sn) { const main = Object.entries(skyWhy).sort((x, y) => y[1] - x[1])[0]?.[0]; g = { go: 'no', text: `No usable window tonight: mostly ${REASON_SKY[main] || 'poor conditions'}.` }; }
   else {
     const span = dark.slice(sa, sb + 1), from = span[0].ms, to = span[span.length - 1].ms + 3600e3;
-    const cl = Math.max(...span.map((h) => cloudAt(h.ms) ?? 0)), gm = Math.max(...span.map((h) => gustAt(h.ms) ?? 0));
+    const cl = Math.max(...span.map((h) => cloudAt(h.ms) ?? 0)), gm = Math.max(...span.map((h) => gustAt(h.ms) ?? 0)), wm = Math.max(...span.map((h) => windAt(h.ms) ?? 0));
+    const windy = wm > WIND_OK || gm > Math.min(lim, GUST_OK);
     const sees = span.map((h) => h.see?.total).filter((x) => x != null).sort((x, y) => x - y), seeMed = sees.length ? sees[Math.floor(sees.length / 2)] : null;
     const bits = [cl < 20 ? 'clear' : cl < 50 ? `cloud to ${Math.round(cl)}%` : 'cloudy at times', seeMed != null ? `seeing ${seeMed.toFixed(1)}″ overhead` : null,
-      gm ? (gm <= lim ? 'wind OK' : `gusts ${Math.round(gm)} km/h`) : null].filter(Boolean).join(' · ');
+      gm || wm ? (!windy ? 'wind OK' : `windy: ${Math.round(wm)} km/h (${Math.round(wm / 1.609)} mph), gusts ${Math.round(gm)} km/h`) : null].filter(Boolean).join(' · ');
     const go = skind === 'good' && sn >= 3 ? 'go' : 'maybe';
-    let txt = `${go === 'go' ? 'Clear window' : skind === 'good' ? 'Short window' : 'Marginal sky'} ${hhmm(from)}–${hhmm(to)} (${sn} h): ${bits}`;
+    const windOnly = go === 'maybe' && windy && cl < 30 && !(seeMed > 2.8);
+    let txt = `${go === 'go' ? 'Clear window' : windOnly ? 'Clear but windy' : skind === 'good' ? 'Short window' : 'Marginal sky'} ${hhmm(from)}–${hhmm(to)} (${sn} h): ${bits}`;
+    if (windy) txt += ' · shelter the scope (car, windbreak), use shorter subs, or pick a short focal length';
     if (t) {
       const up = span.filter((h) => h.tAlt >= minAlt && !h.tBlocked).length;
       txt += up === span.length ? ` · ${tName} is up for all of it` : up ? ` · ${tName} is usable for ${up} h of it` : ` · ${tName} is not up then: pick another target`;
@@ -5494,7 +5504,7 @@ function renderWeather(w, a, t0, t1, c) {
   const mainLayer = Object.entries(mains).sort((x, y) => y[1] - x[1])[0]?.[0];
   state.fcSeeing = seeT ?? seeZ;
   renderRigStats();
-  renderVerdict({ hours, val, gustAt, tz, t, Cm, cmpSpread: (() => { const v = c ? CMP_MODELS.map((m) => avg((ms) => Cm('cloud_cover_' + m.id, ms))).filter((x) => x != null) : []; return v.length >= 2 ? Math.max(...v) - Math.min(...v) : 0; })(), illum: moonPhase((t0 + t1) / 2).illum });
+  renderVerdict({ hours, val, gustAt, windAt: (ms) => { const w = val('wind_speed_10m', ms); return w == null ? undefined : w * biasF(ms); }, tz, t, Cm, cmpSpread: (() => { const v = c ? CMP_MODELS.map((m) => avg((ms) => Cm('cloud_cover_' + m.id, ms))).filter((x) => x != null) : []; return v.length >= 2 ? Math.max(...v) - Math.min(...v) : 0; })(), illum: moonPhase((t0 + t1) / 2).illum });
   if (cloud == null) { $('#wxSum').innerHTML = '<span class="note">No forecast data for this night.</span>'; return; }
   const tag = (c, txt) => `<span class="tag ${c}">${txt}</span>`;
   const sky = cloud < 20 ? tag('good', 'clear') : cloud < 50 ? tag('warn', 'partly cloudy') : tag('bad', 'cloudy');
@@ -5999,7 +6009,7 @@ function markLoaded() {
     const b = el.querySelector('.loadbtn'); if (b) { b.textContent = on ? 'Frame it ▸' : 'Load ▸'; b.dataset.frame = on ? '1' : ''; b.title = on ? 'Open the map with this target' : 'Load it here and see its visibility'; }
   }
   const nm = t ? esc(t.comet ? t.name : normId(t.mainId || t.name)) : '';
-  const kind = t ? (t.comet ? 'comet' : (t.typeDesc || '').toLowerCase()) : '';
+  const kind = t ? (t.comet ? 'comet' : (t.typeDesc || '').replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase())) : '';   // 'HII Region' → 'HII region'
   $('#loadedBar').innerHTML = t ? `On the map: <b>${nm}</b>${kind ? ` · ${esc(kind)}` : ''} — the windows below are for this target` : 'No target loaded — load one from the list below or search under Frame.';
   $('#visName').textContent = t ? '· ' + (t.comet ? t.name : normId(t.mainId || t.name)) : '';
 }
