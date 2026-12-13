@@ -148,6 +148,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .evrow { padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
   .evrow:first-child { border-top: none; }
   .evrow:hover b { color: var(--accent); }
+  .mplanbtn { margin-top: 5px; padding: 2px 9px; font-size: 12px; }
+  .mplanbtn.on { border-color: var(--accent); color: var(--accent); }
+  .mplan { margin-top: 6px; padding: 6px 10px; background: var(--panel-2); border-radius: 6px; font-size: 12.5px; line-height: 1.5; cursor: default; }
+  .mplan ul { margin: 0; padding-left: 16px; } .mplan li { margin: 3px 0; }
   #verdictWhen, #skyWhen { text-transform: none; letter-spacing: 0; }
   .nightback { font-size: 11px; padding: 1px 6px; }
   .sitegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 4px; }
@@ -480,7 +484,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-11</p>
+        <p class="note" id="appVersion">Version 2026-12-13</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -3887,7 +3891,7 @@ function showerAt(sh, peakMs) {   // best hour around the peak night: radiant he
     const lm = LM_BORTLE[Math.min(9, Math.max(1, state.sky?.bortle || 4))] - (mAlt > 0 ? 1.6 * ill : 0);   // moonlight brightens the sky
     const zhrNow = sh[3] * Math.pow(0.2, Math.abs(ms - peakMs) / 864e5);   // most showers fall to ~1/5 a day from the peak
     const rate = zhrNow * Math.sin(h * D2R) * Math.pow(2.5, Math.min(0, lm - 6.5));
-    if (!best || rate > best.rate) best = { ms, rate, h, mUp: mAlt > 0, ill };
+    if (!best || rate > best.rate) best = { ms, rate, h, mUp: mAlt > 0, ill, az: altAzFull(sh[4], sh[5], ms, lat, lon)[1], mAz: mAlt > 0 ? altAzFull(mr, md, ms, lat, lon)[1] : null };
   }
   return { nightDate, best };
 }
@@ -3905,6 +3909,22 @@ function skyEvents() {
   }
   return out.sort((a, b) => a.ms - b.ms).slice(0, 8);
 }
+function COMPASS16(az) { return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(az / 22.5) % 16]; }
+function meteorPlan(sh, b) {   // camera settings for photographing a meteor shower from a fixed tripod
+  const bortle = state.sky?.bortle || 4, bright = bortle >= 6 || (b.mUp && b.ill > 0.4);
+  const iso = bright ? '800–1600' : '1600–3200', aimAz = (b.az + 50) % 360, aimAz2 = (b.az + 310) % 360;
+  const fast = ['LEO', 'PER', 'ORI', 'ETA'].includes(sh[0]), slow = ['CAP', 'STA', 'NTA'].includes(sh[0]);
+  return `<ul>
+    <li><b>Camera:</b> any DSLR or mirrorless (crop or full frame) on a sturdy tripod. A big sensor and a wide view catch the most meteors; small astro cameras see too little sky.</li>
+    <li><b>Lens:</b> the widest fast lens you have: 14–24 mm on full frame, 10–16 mm on a crop sensor, at <b>f/1.4–f/2.8</b> (wide open, or ⅓ stop down for sharper corners).</li>
+    <li><b>Exposure:</b> <b>${bright ? '8–15 s' : '15–20 s'}</b> at 14 mm full frame (about ${bright ? '6–10' : '10–15'} s at 10 mm on crop). Longer exposures only brighten the sky, not the meteors, and stars start to trail.</li>
+    <li><b>ISO:</b> ${iso}${bright ? ' (bright sky or Moon: keep the background from washing out)' : ''}. Check one test shot: the histogram peak should sit about a third from the left.</li>
+    <li><b>Shoot continuously</b> with an intervalometer (1 s gap) for hours around ${hhmms(b.ms)}. RAW, manual focus on a bright star in live view (tape the ring), image stabilisation and long-exposure noise reduction <b>off</b>, white balance ~4000 K.</li>
+    <li><b>Aim:</b> about 50° up, ${COMPASS16(aimAz)} or ${COMPASS16(aimAz2)} (40–60° away from the radiant in the ${COMPASS16(b.az)}${b.mUp ? `, and away from the Moon in the ${COMPASS16(b.mAz)}` : ''}). Meteors there are long and side-on; right at the radiant they are short.${slow ? ' This shower gives slow, bright fireballs: worth a longer session.' : fast ? ' Fast meteors: the brighter ones still register at f/2.8.' : ''}</li>
+    <li><b>Bring:</b> dew heater on the lens, spare batteries (cold drains them), a large memory card.</li>
+    <li><b>Afterwards:</b> pick the frames with meteors and stack them on one sky background (lighten layers in Photoshop, or Starry Landscape Stacker / Sequator) for a "storm" composite.</li>
+  </ul>`;
+}
 function renderEvents() {
   const box = $('#eventsList'); if (!box) return;
   const { tz } = state.site, now = Date.now();
@@ -3920,11 +3940,16 @@ function renderEvents() {
     const inDays = (e.ms - now) / 864e5, active = inDays < 0 ? 'active now, peak passed' : inDays < 1.5 ? 'peak tonight or next night' : '';
     const rate = b ? Math.round(b.rate) : 0, cls = !b || rate < 3 ? 'bad' : rate < 15 ? 'warn' : 'good';
     const seen = !b ? 'radiant too low from here' : `~${rate}/h at best (${hhmms(b.ms)}, radiant ${Math.round(b.h)}° up${b.mUp ? `, Moon ${Math.round(b.ill * 100)}% up` : ', no Moon'})`;
+    const look = b ? `<br><span class="note">🧭 <b>Where to look:</b> the radiant is in the <b>${COMPASS16(b.az)}</b> (${Math.round(b.h)}° up at ${hhmms(b.ms)}). Meteors fly away from it all over the sky: look about halfway up, 40–60° to one side of it${b.mUp ? `, with your back to the Moon (${COMPASS16(b.mAz)})` : ''}, wherever your sky is darkest.</span>` : '';
     return `<div class="evrow" data-night="${isoNight(e.nightDate)}"><b>${name}</b> peak ${day(e.ms)} ${hhmms(e.ms)}${active ? ` <span class="tag good">${active}</span>` : ''}
-      <br><span class="tag ${cls}">${seen}</span> <span class="note">ZHR ${zhr} · active ${from.replace('-', '/')}–${to.replace('-', '/')} · from ${parent}${note ? ' · ' + note : ''}</span></div>`;
+      <br><span class="tag ${cls}">${seen}</span> <span class="note">ZHR ${zhr} · active ${from.replace('-', '/')}–${to.replace('-', '/')} · from ${parent}${note ? ' · ' + note : ''}</span>${look}
+      ${b ? `<br><button type="button" class="icon ghost mplanbtn" data-mplan>📷 Plan to capture</button><div class="mplan" hidden>${meteorPlan(e.sh, b)}</div>` : ''}</div>`;
   }).join('') || 'Nothing in the next four months.';
 }
 $('#eventsList').addEventListener('click', (e) => {   // tap an event: plan that night
+  const pb = e.target.closest('[data-mplan]');
+  if (pb) { const box = pb.nextElementSibling; box.hidden = !box.hidden; pb.classList.toggle('on', !box.hidden); return; }
+  if (e.target.closest('.mplan')) return;
   const n = e.target.closest('[data-night]')?.dataset.night; if (!n) return;
   $('#night').value = n; $('#night').dispatchEvent(new Event('change')); requestAnimationFrame(() => $('#verdictCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 });
