@@ -22,6 +22,7 @@ export default {
       if (p === '/api/site' || p.startsWith('/api/site/')) return await siteApi(req, env, p, url);
       if (p === '/api/plan' || p.startsWith('/api/plan/')) return await planApi(req, env, p);
       if (p === '/api/exo') return await exoList(req, ctx);
+      if (p === '/api/parent') return await parentBody(url, ctx);
       if (p === '/api/where') {   // the visitor's approximate location from Cloudflare (city level), for a sensible first-visit site; not stored
         const c = req.cf || {};
         return json({ lat: c.latitude ?? null, lon: c.longitude ?? null, city: c.city || null, country: c.country || null, tz: c.timezone || null }, 200, { 'cache-control': 'no-store' });
@@ -327,6 +328,35 @@ async function exoList(req, ctx) {
   // compact: arrays instead of objects, fewer decimals
   const cols = ['pl_name', 'hostname', 'ra', 'dec', 'sy_vmag', 'sy_dist', 'pl_orbper', 'pl_orbpererr1', 'pl_tranmid', 'pl_tranmiderr1', 'pl_trandur', 'pl_trandep', 'pl_ratror', 'pl_rade', 'pl_radj', 'pl_bmassj', 'discoverymethod', 'disc_year', 'tran_flag'];
   const body = JSON.stringify({ at: Date.now(), cols, rows: rows.map((o) => cols.map((c) => o[c] ?? null)) });
+  const res = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
+  if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone())); else await cache.put(key, res.clone());
+  return res;
+}
+// Parent bodies of meteor showers (comets and asteroids): orbit, size and class from JPL's Small-Body Database, cached
+// for a day. The page works out the current distance from the orbit itself.
+const PARENTS = new Set(['3200', '2003 EH1', 'C/1861 G1', '1P', '2P', '8P', '21P', '55P', '96P', '109P', '169P']);
+async function parentBody(url, ctx) {
+  const s = (url.searchParams.get('s') || '').trim();
+  if (!PARENTS.has(s)) fail('Unknown parent body.', 404);
+  const key = new Request('https://fovplanner.com/api/parent?v=1&s=' + encodeURIComponent(s)), cache = caches.default;
+  const hit = await cache.match(key); if (hit) return hit;
+  const r = await fetch('https://ssd-api.jpl.nasa.gov/sbdb.api?phys-par=1&ca-data=1&ca-body=Earth&sstr=' + encodeURIComponent(s), { cf: { cacheTtl: 86400 } });
+  if (!r.ok) fail('JPL did not answer (' + r.status + ').', 502);
+  let j = await r.json();
+  if (!j.orbit && Array.isArray(j.list) && j.list.length) {   // several matches (e.g. a comet's apparitions): take the first
+    const r2 = await fetch('https://ssd-api.jpl.nasa.gov/sbdb.api?phys-par=1&ca-data=1&ca-body=Earth&sstr=' + encodeURIComponent(j.list[0].pdes), { cf: { cacheTtl: 86400 } });
+    if (r2.ok) j = await r2.json();
+  }
+  if (!j.orbit) fail('No orbit for ' + s + '.', 502);
+  const el = Object.fromEntries((j.orbit.elements || []).map((x) => [x.name, x.value == null ? null : +x.value]));
+  const phys = Object.fromEntries((j.phys_par || []).map((x) => [x.name, x.value == null ? null : +x.value]));
+  const now = Date.now(), MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const cd = (t) => { const m = String(t).match(/^(\d{4})-(\w{3})-(\d{2}) (\d{2}):(\d{2})/); return m ? Date.UTC(+m[1], MON[m[2]], +m[3], +m[4], +m[5]) : NaN; };
+  const ca = (j.ca_data || []).map((c) => ({ ms: cd(c.cd), au: +c.dist })).filter((c) => c.ms > now).sort((a, b) => a.ms - b.ms)[0] || null;
+  const o = j.object || {};
+  const body = JSON.stringify({ at: now, s, name: o.fullname || s, kind: o.kind || '', neo: !!o.neo, pha: !!o.pha, cls: o.orbit_class?.name || '',
+    diam: phys.diameter ?? null, per: el.per ?? null,
+    el: { e: el.e, q: el.q ?? (el.a != null && el.e != null ? el.a * (1 - el.e) : null), i: el.i, om: el.om, w: el.w, tp: el.tp }, ca });
   const res = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
   if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone())); else await cache.put(key, res.clone());
   return res;

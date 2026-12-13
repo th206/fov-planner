@@ -10,6 +10,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lightframe">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>/* look: Classic or Celestial, applied before the page paints; ?theme=celestial / ?theme=classic tries it */
+try { var th = (location.search.match(/[?&]theme=(celestial|classic)/) || [])[1] || (JSON.parse(localStorage.getItem('mrp.v1') || '{}').theme); if (th === 'celestial') document.documentElement.classList.add('celestial'); } catch (e) {}
+</script>
 <script>/* installable app: register the service worker on its own, so it works even if the map libraries can't load (offline) */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
 </script>
@@ -26,6 +29,26 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lightframe Astro Planner","alternateName":"FOV Planner","url":"https://fovplanner.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Astrophotography planner: field-of-view simulator for several telescope and camera combinations at once, tonight's best deep-sky targets for your equipment, mosaic planning, filter suggestions, seeing, cloud, wind and light-pollution forecasts, comets and a plate-solved image gallery."}</script>
 <style>
+  /* ---- Celestial look (Gear → Settings → Look): sci-fi display font, monospace text, cyan accents. Fonts are served from /fonts (SIL OFL) ---- */
+  @font-face { font-family: 'Audiowide'; src: url(/fonts/audiowide-400.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: 'JetBrains Mono'; src: url(/fonts/jetbrains-mono-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'JetBrains Mono'; src: url(/fonts/jetbrains-mono-700.woff2) format('woff2'); font-weight: 600 800; font-display: swap; }
+  html.celestial { --bg: #060914; --panel: #0b1120; --panel-2: #101a2e; --line: #1b2a44; --text: #e6f0ff; --muted: #8ea2c3;
+    --accent: #7fe3ff; --good: #7ef0a8; --warn: #ffd76a; --bad: #ff7a7a; --radius: 14px; }
+  html.celestial, html.celestial body, html.celestial input, html.celestial select, html.celestial button { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  html.celestial body { font-size: 13px; }
+  html.celestial h1, html.celestial h2, html.celestial #tabs button, html.celestial .tname, html.celestial .gobox .go, html.celestial .tag,
+  html.celestial .tn-kicker, html.celestial .tn-l1 b, html.celestial button.primary, html.celestial .measurebtn, html.celestial .mbig {
+    font-family: 'Audiowide', 'JetBrains Mono', sans-serif; font-weight: 400; letter-spacing: .04em; }
+  html.celestial h1 { font-size: 19px; background: linear-gradient(90deg, #a8f0ff, #9cf5c4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  html.celestial h1 .h1sub { -webkit-text-fill-color: var(--muted); }
+  html.celestial h2 { letter-spacing: .12em; }
+  html.celestial #tabs button { font-size: 10.5px; letter-spacing: 0; padding-left: 2px; padding-right: 2px; }
+  @media (max-width: 600px) { html.celestial #tabs button { font-size: 9.5px; } }
+  html.celestial .card { box-shadow: 0 0 0 1px rgba(127, 227, 255, .05), 0 6px 24px rgba(0, 0, 0, .35); background: linear-gradient(180deg, #0d1426, #0a101e); }
+  html.celestial button.primary { background: linear-gradient(90deg, #7fe3ff, #8df5b0); border-color: transparent; color: #04101a; }
+  html.celestial .gobox .go.g { box-shadow: 0 0 14px rgba(126, 240, 168, .45); }
+  html.celestial .tag { font-size: .85em; }
   h1 .h1sub { font-weight: 400; color: var(--muted); font-size: .72em; margin-left: 4px; }
   :root {
     --bg: #0b0e14; --panel: #121722; --panel-2: #182030; --line: #263043;
@@ -148,6 +171,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .evrow { padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
   .evrow:first-child { border-top: none; }
   .evrow:hover b { color: var(--accent); }
+  .parentbox:empty { display: none; }
+  .parentbox { margin-top: 6px; padding: 6px 10px; border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 4px; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; }
+  .parentbox .pk { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .parentbox .pnum { font-size: 17px; font-weight: 700; color: var(--accent); }
+  html.celestial .parentbox .pk, html.celestial .parentbox .pnum { font-family: 'Audiowide', sans-serif; font-weight: 400; }
   .mplanbtn { margin-top: 5px; padding: 2px 9px; font-size: 12px; }
   .mplanbtn.on { border-color: var(--accent); color: var(--accent); }
   .mplan { margin-top: 6px; padding: 6px 10px; background: var(--panel-2); border-radius: 6px; font-size: 12.5px; line-height: 1.5; cursor: default; }
@@ -484,7 +512,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-13</p>
+        <p class="note" id="appVersion">Version 2026-12-13b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -843,6 +871,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
     <section data-tab="gear" class="card">
       <h2>Settings</h2>
+      <div class="row"><label>Look
+        <select id="themeSel"><option value="classic">Classic</option><option value="celestial">Celestial (sci-fi fonts)</option></select></label></div>
       <div class="row">
         <label>Survey
           <select id="survey">
@@ -1009,7 +1039,7 @@ function saveStore() {
   try {
     const txt = JSON.stringify({
       scopes: state.scopes, cams: state.cams, rigs: state.rigs, survey: state.survey,
-      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, exoMap: state.exoMap, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
+      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, exoMap: state.exoMap, theme: state.theme, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
     });
     localStorage.setItem(KEY, txt);
     if (txt !== lastSaved && typeof syncEdited === 'function') syncEdited();   // a real change: sync it
@@ -1032,6 +1062,7 @@ const state = {
   subLen: saved.subLen || 300,
   galOverlay: saved.galOverlay ?? true,
   exoMap: saved.exoMap ?? true,
+  theme: saved.theme || 'classic',
   places: saved.places || null,
   wish: saved.wish || [],
   done: saved.done || [],   // targets you've marked: [{key, label, at, not}] — not:true = 'not done yet' even if a photo of it is in your gallery
@@ -3857,6 +3888,9 @@ $('#wishList').addEventListener('click', (e) => {
 });
 /* ---------- Upcoming sky events: meteor showers (IMO working list) and Moon phases ---------- */
 // [code, name, peak solar longitude (J2000 °), ZHR, radiant RA°, Dec°, active from, active to (MM-DD), parent, note]
+// the comet or asteroid each shower comes from (JPL Small-Body Database designations; /api/parent in worker.js)
+const PARENT_ID = { QUA: '2003 EH1', LYR: 'C/1861 G1', ETA: '1P', SDA: '96P', CAP: '169P', PER: '109P', DRA: '21P', STA: '2P', ORI: '1P', NTA: '2P', LEO: '55P', GEM: '3200', URS: '8P' };
+const parentMem = {};
 const SHOWERS = [
   ['QUA', 'Quadrantids', 283.15, 80, 230, 49, '12-28', '01-12', '2003 EH1', 'short, sharp peak of a few hours'],
   ['LYR', 'Lyrids', 32.32, 18, 271, 34, '04-14', '04-30', 'comet Thatcher', ''],
@@ -3943,13 +3977,35 @@ function renderEvents() {
     const look = b ? `<br><span class="note">🧭 <b>Where to look:</b> the radiant is in the <b>${COMPASS16(b.az)}</b> (${Math.round(b.h)}° up at ${hhmms(b.ms)}). Meteors fly away from it all over the sky: look about halfway up, 40–60° to one side of it${b.mUp ? `, with your back to the Moon (${COMPASS16(b.mAz)})` : ''}, wherever your sky is darkest.</span>` : '';
     return `<div class="evrow" data-night="${isoNight(e.nightDate)}"><b>${name}</b> peak ${day(e.ms)} ${hhmms(e.ms)}${active ? ` <span class="tag good">${active}</span>` : ''}
       <br><span class="tag ${cls}">${seen}</span> <span class="note">ZHR ${zhr} · active ${from.replace('-', '/')}–${to.replace('-', '/')} · from ${parent}${note ? ' · ' + note : ''}</span>${look}
+      ${PARENT_ID[e.sh[0]] ? `<div class="parentbox" data-parent="${esc(PARENT_ID[e.sh[0]])}" data-pname="${esc(parent)}"></div>` : ''}
       ${b ? `<br><button type="button" class="icon ghost mplanbtn" data-mplan>📷 Plan to capture</button><div class="mplan" hidden>${meteorPlan(e.sh, b)}</div>` : ''}</div>`;
   }).join('') || 'Nothing in the next four months.';
+  for (const el of box.querySelectorAll('[data-parent]')) parentShow(el);
+}
+async function parentGet(id) {
+  if (parentMem[id]) return parentMem[id];
+  try { const c = JSON.parse(localStorage.getItem('mrp.par.' + id) || 'null'); if (c && Date.now() - c.at < 864e5) return (parentMem[id] = c); } catch {}
+  const r = await fetch('/api/parent?s=' + encodeURIComponent(id)); if (!r.ok) throw new Error(r.status);
+  const j = await r.json(); try { localStorage.setItem('mrp.par.' + id, JSON.stringify(j)); } catch {}
+  return (parentMem[id] = j);
+}
+async function parentShow(el) {
+  let p; try { p = await parentGet(el.dataset.parent); } catch { el.remove(); return; }
+  const E = p.el; if (!(E && E.e != null && E.q != null && E.tp != null)) { el.remove(); return; }
+  const c = { tp: E.tp, q: E.q, e: E.e, w: E.w, node: E.om, inc: E.i, H: null, G: 4 }, now = Date.now(), AU = 149597870.7;
+  const d0 = cometRaDec(c, now).delta, rate = (cometRaDec(c, now + 432e5).delta - cometRaDec(c, now - 432e5).delta) * AU / 86400;
+  const km = d0 * AU, kmTxt = km >= 1e9 ? `${(km / 1e9).toFixed(2)} billion km` : `${Math.round(km / 1e6).toLocaleString()} million km`;
+  const comet = /^c/.test(p.kind) || /^[CP]\/|^\d+P$/.test(p.s), what = comet ? 'comet' : `${p.cls ? p.cls + ' ' : ''}asteroid${p.s === '3200' ? ' (a "rock comet")' : ''}`;
+  const per = p.per ? (p.per > 730 ? `orbits every ${Math.round(p.per / 365.25)} years` : `orbits every ${(p.per / 365.25).toFixed(2)} years`) : '';
+  const next = p.ca && p.ca.au < 0.2 ? ` · next close pass ${new Date(p.ca.ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })} at ${Math.round(p.ca.au * AU / 1e6 * 10) / 10} million km` : '';
+  el.innerHTML = `<span class="pk">☄ Parent · ${esc(el.dataset.pname)}</span>
+    <span class="pnum">${kmTxt}</span> <span class="note">from Earth now · ${(d0 * AU / 384400).toFixed(0)} lunar distances · ${d0.toFixed(2)} AU</span>
+    <span class="note">${rate >= 0 ? '↗ moving away' : '↘ coming closer'} at <b>${Math.abs(rate).toFixed(1)} km/s</b> · ${esc(what)}${p.diam ? ` · ~${p.diam < 10 ? p.diam.toFixed(1) : Math.round(p.diam)} km across` : ''}${per ? ' · ' + per : ''}${p.pha ? ' · <span class="tag bad">potentially hazardous</span>' : ''}${next}</span>`;
 }
 $('#eventsList').addEventListener('click', (e) => {   // tap an event: plan that night
   const pb = e.target.closest('[data-mplan]');
   if (pb) { const box = pb.nextElementSibling; box.hidden = !box.hidden; pb.classList.toggle('on', !box.hidden); return; }
-  if (e.target.closest('.mplan')) return;
+  if (e.target.closest('.mplan, .parentbox')) return;
   const n = e.target.closest('[data-night]')?.dataset.night; if (!n) return;
   $('#night').value = n; $('#night').dispatchEvent(new Event('change')); requestAnimationFrame(() => $('#verdictCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 });
@@ -6993,7 +7049,7 @@ $('#addCam').addEventListener('click', () => $('#camTbl tbody').insertAdjacentHT
 $('#eqDlg').addEventListener('click', (e) => { if (e.target.matches('[data-del]')) e.target.closest('tr').remove(); });
 
 /* ---------- Backup: export / import ---------- */
-const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
+const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'theme', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
 const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataUrlToBlob = async (u) => (await fetch(u)).blob();
 function downloadFile(name, text) {
@@ -7541,6 +7597,8 @@ function exoMapUpdate() {
   exoCat.n.addSources?.(near.filter((e) => !e.tran).map(src));
 }
 $('#exoOn').checked = !!state.exoMap;
+$('#themeSel').value = document.documentElement.classList.contains('celestial') ? 'celestial' : 'classic';
+$('#themeSel').addEventListener('change', (e) => { state.theme = e.target.value; document.documentElement.classList.toggle('celestial', state.theme === 'celestial'); saveStore(); track('theme/' + state.theme); });
 $('#exoOn').addEventListener('change', (e) => { state.exoMap = e.target.checked; saveStore(); if (state.exoMap && exoState === 'idle') exoLoad(); exoMapUpdate(); track('exomap/' + (state.exoMap ? 'on' : 'off')); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-exoq]'); if (!b) return;
