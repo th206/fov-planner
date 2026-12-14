@@ -390,7 +390,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .note { font-size: 12px; color: var(--muted); }
   /* Tabs: one job per screen */
   #tabs { display: flex; gap: 4px; position: sticky; top: -14px; z-index: 6; background: var(--bg); padding: 6px 0; margin: -4px 0 -2px; }
-  #tabs button { flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
+  #tabs button { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
     background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
   #tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--panel-2); font-weight: 600; }
   #tabs .ti { font-size: 14px; }
@@ -515,7 +515,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-14b</p>
+        <p class="note" id="appVersion">Version 2026-12-14c</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
