@@ -512,7 +512,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-13b</p>
+        <p class="note" id="appVersion">Version 2026-12-14</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -805,12 +805,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
     <section data-tab="gallery" class="card" id="galleryCard">
       <h2>Gallery <span class="row"><span class="note" id="galCount"></span><button class="icon" id="galAdd" hidden>+ Add image</button></span></h2>
-      <label class="note"><input type="checkbox" id="galOverlay"> Show my photos on the sky map (also the “Photos” switch on the map)</label>
-      <div class="galfilter" id="galFilter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="mine" aria-pressed="false">My photos</button><button type="button" data-f="ref" aria-pressed="false">Reference</button></div>
+      <div class="note" style="margin-bottom:6px">Photos by the site's author (and openly licensed reference images), shown on the sky map where they were taken. <b>Want your own photos on the map?</b> Use <b>Private images</b> below: no account or key needed, and they stay in your browser.</div>
+      <label class="note"><input type="checkbox" id="galOverlay"> Show photos on the sky map (also the “Photos” switch on the map)</label>
+      <div class="galfilter" id="galFilter"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="mine" aria-pressed="false">Author's photos</button><button type="button" data-f="ref" aria-pressed="false">Reference</button></div>
       <div id="galMsg" class="note"></div>
       <div id="galGrid" class="galgrid"></div>
       <div id="galDetail" hidden></div>
-      <div class="note galowner"><a href="#" id="galOwner">Owner: unlock uploads</a></div>
+      <div class="note galowner"><a href="#" id="galOwner" title="Only the site's author can add photos to this public gallery">Site owner: unlock uploads</a></div>
     </section>
 
     <section data-tab="gallery" class="card" id="myImagesCard">
@@ -6130,7 +6131,7 @@ async function loadGallery() {
 function renderGallery() {
   const owner = !!galKey();
   $('#galAdd').hidden = !(owner && galAvailable);
-  $('#galOwner').textContent = owner ? 'Owner: lock uploads on this device' : 'Owner: unlock uploads';
+  $('#galOwner').textContent = owner ? 'Site owner: lock uploads on this device' : 'Site owner: unlock uploads';
   $('#galOverlay').checked = state.galOverlay;
   if (galAvailable === false) {
     $('#galMsg').textContent = /fovplanner\.com$/i.test(location.hostname)
@@ -6221,7 +6222,7 @@ $('#photosOn').checked = state.galOverlay;
 $('#galOwner').addEventListener('click', async (e) => {
   e.preventDefault();
   if (galKey()) { try { localStorage.removeItem('mrp.gkey'); } catch {} renderGallery(); scheduleTonight(); return; }
-  const k = (prompt('Gallery upload key (the UPLOAD_KEY you set in Cloudflare):') || '').trim(); if (!k) return;
+  const k = (prompt('For the site owner only: the gallery upload key.\n\nVisitors: to see your own photos on the map, use “Private images” below instead (no key needed).') || '').trim(); if (!k) return;
   try {
     const r = await fetch(GAL_API + '/auth', { headers: { 'x-upload-key': k }, cache: 'no-store' });
     if (!r.ok) throw new Error();
@@ -6929,7 +6930,7 @@ $('#rigs').addEventListener('change', async (e) => {
     return { f, ra, dec, scale, rotDeg, W: viaSolve ? h.NAXIS1 : W, H: viaSolve ? h.NAXIS2 : H };
   }));
   const good = sols.filter((x) => !x.bad);
-  if (sols.some((x) => x.why === 'needs-key')) { say('These files are not plate-solved. The planner can solve them for you through the site’s astrometry.net account, which is for the owner: unlock uploads under Gallery first, or type the centres from ASIAIR above.'); return; }
+  if (sols.some((x) => x.why === 'needs-key')) { say('These files are not plate-solved yet. Solve them free at nova.astrometry.net (upload the JPG, then download its wcs.fits) and add the image together with that file, or type the centres from ASIAIR above.'); return; }
   const failed = sols.filter((x) => x.bad && x.why).map((x) => `${esc(x.f.name)}: ${esc(x.why)}`);
   if (!good.length) { say(failed.length ? `Plate solving failed — ${failed.join(' · ')}` : 'No plate solution in these files and no image data to solve. Choose the FITS images themselves, or type the centres from ASIAIR above.'); return; }
   if (failed.length) say(`Could not solve ${failed.join(' · ')}`);
