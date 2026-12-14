@@ -2,7 +2,7 @@
 
 **Frame, plan and catch tonight's sky.**
 
-**[Open it at fovplanner.com](https://fovplanner.com/)** · free · works in any browser · installs as an app on phones and desktops
+**[Open it at lightframeastro.app](https://lightframeastro.app/)** (formerly fovplanner.com, which still redirects) · free · works in any browser · installs as an app on phones and desktops
 
 Lightframe (formerly *FOV Planner*) is an astrophotography planner built around your own gear. Overlay **every telescope + camera you own on the same target at once**, see which targets actually suit your equipment tonight, under your sky and your horizon, and get a clear answer on whether the night is worth setting up for.
 

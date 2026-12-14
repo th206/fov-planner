@@ -18,16 +18,16 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 </script>
 <title>Lightframe Astro Planner – astrophotography framing and planning for all your telescopes and cameras</title>
 <meta name="description" content="Free astrophotography planner: overlay the field of view of several telescope + camera rigs on any deep-sky target, find tonight's best targets for your gear, with seeing, cloud, wind and Bortle forecasts.">
-<link rel="canonical" href="https://fovplanner.com/">
+<link rel="canonical" href="https://lightframeastro.app/">
 <meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lightframe Astro Planner">
 <meta property="og:title" content="Lightframe Astro Planner – frame, plan and catch tonight's sky">
 <meta property="og:description" content="Frame any deep-sky target with several rigs at once, see tonight's best targets for your gear, and check seeing, cloud and wind.">
-<meta property="og:url" content="https://fovplanner.com/">
-<meta property="og:image" content="https://fovplanner.com/og-image.png">
+<meta property="og:url" content="https://lightframeastro.app/">
+<meta property="og:image" content="https://lightframeastro.app/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lightframe Astro Planner","alternateName":"FOV Planner","url":"https://fovplanner.com/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Astrophotography planner: field-of-view simulator for several telescope and camera combinations at once, tonight's best deep-sky targets for your equipment, mosaic planning, filter suggestions, seeing, cloud, wind and light-pollution forecasts, comets and a plate-solved image gallery."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lightframe Astro Planner","alternateName":"FOV Planner","url":"https://lightframeastro.app/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Astrophotography planner: field-of-view simulator for several telescope and camera combinations at once, tonight's best deep-sky targets for your equipment, mosaic planning, filter suggestions, seeing, cloud, wind and light-pollution forecasts, comets and a plate-solved image gallery."}</script>
 <style>
   /* ---- Celestial look (Gear → Settings → Look): sci-fi display font, monospace text, cyan accents. Fonts are served from /fonts (SIL OFL) ---- */
   @font-face { font-family: 'Audiowide'; src: url(/fonts/audiowide-400.woff2) format('woff2'); font-display: swap; }
@@ -428,12 +428,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }
 </style>
 <script>
-/* One home for everyone's data. Browsers keep saved settings per web address, so the same person on www.fovplanner.com,
-   fovplanner.com and the old github.io copy had three separate setups, and an address they had never used showed the
-   starter gear. Old addresses now hand their settings to fovplanner.com and redirect; fovplanner.com merges them in. */
+/* One home for everyone's data. Browsers keep saved settings per web address, so the same person on several addresses
+   (fovplanner.com, www., the old github.io copy) had separate setups. Old addresses hand their settings to the current
+   home, lightframeastro.app, and redirect; the home merges them in. The API (/api/…, /g/, /t/) keeps working on the old
+   addresses, so site sensors and old links don't break: only the page itself moves. */
 (function () {
-  var KEYS = ['mrp.v1', 'mrp.optics', 'mrp.tab', 'mrp.wxAdv', 'mrp.gkey', 'mrp.tgtOpen'];
-  var host = location.hostname, old = host === 'www.fovplanner.com' || /\.github\.io$/i.test(host);
+  var HOME = 'lightframeastro.app';
+  var KEYS = ['mrp.v1', 'mrp.optics', 'mrp.tab', 'mrp.wxAdv', 'mrp.gkey', 'mrp.tgtOpen', 'mrp.sync', 'mrp.airig', 'mrp.aistyle', 'mrp.wishMonth'];
+  var host = location.hostname, old = /^(www\.)?fovplanner\.com$/i.test(host) || host === 'www.' + HOME || /\.github\.io$/i.test(host);
   var enc = function (o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   var dec = function (t) { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/'))))); };
   try {
@@ -443,7 +445,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       if (Object.keys(d).length) localStorage.setItem('mrp.movedAt', String(Date.now()));
       var go = function (n) {
         var rest = location.hash.slice(1);
-        location.replace('https://fovplanner.com/' + (Object.keys(d).length
+        location.replace('https://' + HOME + '/' + (Object.keys(d).length
           ? '#migrate=' + enc({ d: d, n: n, from: location.origin + location.pathname }) + (rest ? '&then=' + encodeURIComponent(rest) : '')
           : (rest ? '#' + rest : '')));
       };
@@ -466,7 +468,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     var starter = function (o) {
       var combos = (o.rigs || []).map(function (r) { return r.scope + '/' + r.cam + '/' + (+r.factor || 1) + '/' + (+r.cols || 1) * (+r.rows || 1); }).join(',');
       var custom = (o.scopes || []).concat(o.cams || []).some(function (x) { return String(x.id).length >= 6; });
-      return !custom && !(o.filters || []).length && !(o.horizons || []).length && combos === 'n10/a2600/1/1,c925/a533/1/1,z61/a294/1/1';
+      return !custom && !(o.filters || []).length && !(o.horizons || []).length && (combos === 'n10/a2600/1/1,c925/a533/1/1,z61/a294/1/1' || combos === 'ex80/exapsc/1/1,ex8n/exsq/1/1');
     };
     try { if (mine && starter(JSON.parse(mine))) mine = null; } catch (e) {}
     if (!mine) { Object.keys(inc).forEach(function (k) { if (KEYS.indexOf(k) >= 0) localStorage.setItem(k, inc[k]); }); }
@@ -489,6 +491,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     }
     history.replaceState(null, '', location.pathname + location.search + (m[2] ? '#' + decodeURIComponent(m[2]) : ''));
     window.__mrpMoved = { n: p.n || 0, from: p.from || '', merged: merged, fresh: !mine };
+    try { if (JSON.parse(localStorage.getItem('mrp.v1') || '{}').theme === 'celestial') document.documentElement.classList.add('celestial'); } catch (e) {}
   } catch (e) { /* storage blocked or bad link: carry on normally */ }
 })();
 </script>
@@ -497,10 +500,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 </head>
 <body>
 <div id="movedBanner" hidden>
-  <div>🔭 <b>The planner has moved to <a href="https://fovplanner.com/">fovplanner.com</a>.</b>
+  <div>🔭 <b>The planner has moved to <a href="https://lightframeastro.app/">lightframeastro.app</a>.</b>
     Your equipment, rigs and settings are saved per website, so take them with you:
     <b>1.</b> <button type="button" id="movedExport">Export my setup</button>
-    <b>2.</b> open <a href="https://fovplanner.com/">fovplanner.com</a> → Settings → <i>Import backup</i>.</div>
+    <b>2.</b> open <a href="https://lightframeastro.app/">lightframeastro.app</a> → Gear → Settings → <i>Import backup</i>.</div>
   <button type="button" id="movedClose" class="icon ghost" aria-label="Dismiss">✕</button>
 </div>
 <div id="app">
@@ -512,7 +515,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-14</p>
+        <p class="note" id="appVersion">Version 2026-12-14b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1343,9 +1346,9 @@ function effectiveSurvey() {
 }
 /* Survey mirrors: CDS IDs need the CDS registry (MocServer) to be up, so the main surveys are loaded by direct URL,
    from whichever copy answers: CDS Strasbourg, its second server, or ESA (Madrid). */
-// Where the survey tiles come from. On fovplanner.com the first choice is our own Cloudflare cache (/hips/…, see worker.js):
+// Where the survey tiles come from. On lightframeastro.app the first choice is our own Cloudflare cache (/hips/…, see worker.js):
 // tiles are kept at the nearest Cloudflare data centre and fetched from whichever mirror is up. Then the mirrors directly.
-const HIPS_PROXY = /(^|\.)fovplanner\.com$/.test(location.hostname) ? location.origin + '/hips/' : null;
+const HIPS_PROXY = /(^|\.)(fovplanner\.com|lightframeastro\.app)$/.test(location.hostname) ? location.origin + '/hips/' : null;
 const MIRRORS = {
   'CDS/P/DSS2/color': [HIPS_PROXY && HIPS_PROXY + 'dss', 'https://alasky.cds.unistra.fr/DSS/DSSColor', 'https://alaskybis.cds.unistra.fr/DSS/DSSColor', 'https://skies.esac.esa.int/DSSColor', 'https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color'].filter(Boolean),
   'CDS/P/IRIS/color': [HIPS_PROXY && HIPS_PROXY + 'iris', 'https://alasky.cds.unistra.fr/IRISColor', 'https://alaskybis.cds.unistra.fr/IRISColor', 'https://skies.esac.esa.int/IRISColor', 'https://skies.esac.esa.int/IRISColor'].filter(Boolean),
@@ -4125,7 +4128,7 @@ document.addEventListener('click', async (e) => {
     try { const r = await fetch('/api/site', { method: 'POST' }); if (!r.ok) throw new Error(r.status); const nf = await r.json();
       nf.place = { name: state.site.name || '', lat: state.site.lat, lon: state.site.lon }; nf.name = state.site.name || ''; state.siteFeeds.push(nf);
       saveStore(); siteFeedRender(); loadSite(); track('site/create'); }
-    catch { e.target.disabled = false; $('#siteFeedBody').insertAdjacentHTML('beforeend', '<div class="note">Could not create the feed (works on fovplanner.com once worker.js is deployed).</div>'); }
+    catch { e.target.disabled = false; $('#siteFeedBody').insertAdjacentHTML('beforeend', '<div class="note">Could not create the feed (works on lightframeastro.app once worker.js is deployed).</div>'); }
   } else if (!f) return;
   else if (act === 'copy') {
     const t = `#define SITEFEED_ID        "${f.id}"\n#define SITEFEED_KEY       "${f.key}"`, out = e.target.closest('[data-fid]').querySelector('[data-sfcopy]');
@@ -6134,8 +6137,8 @@ function renderGallery() {
   $('#galOwner').textContent = owner ? 'Site owner: lock uploads on this device' : 'Site owner: unlock uploads';
   $('#galOverlay').checked = state.galOverlay;
   if (galAvailable === false) {
-    $('#galMsg').textContent = /fovplanner\.com$/i.test(location.hostname)
-      ? 'The gallery could not be loaded right now. Try again later.' : 'The gallery lives at fovplanner.com.';
+    $('#galMsg').textContent = /(fovplanner\.com|lightframeastro\.app)$/i.test(location.hostname)
+      ? 'The gallery could not be loaded right now. Try again later.' : 'The gallery lives at lightframeastro.app.';
     $('#galGrid').innerHTML = ''; $('#galCount').textContent = ''; return;
   }
   const solved = galItems.filter((it) => it.wcs).length;
@@ -6385,7 +6388,7 @@ function shareData() {
 $('#shareBtn').addEventListener('click', async () => {
   const d = shareData();
   if (!d.r.length) { $('#shareMsg').textContent = 'Turn on at least one rig first.'; return; }
-  const url = `https://fovplanner.com/#share=${b64u.enc(d)}`;
+  const url = `https://lightframeastro.app/#share=${b64u.enc(d)}`;
   const title = `${d.t?.n || 'Framing'} — Lightframe`;
   track('share');
   try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title, url }); return; } } catch { /* fall back to copy */ }
@@ -7122,7 +7125,7 @@ for (const [sel, ev, name, once] of [
 $('main').addEventListener('drop', () => track('image-add'));
 
 // Old address opened with ?stay (to export images): help them carry the rest over by hand
-if ((/github\.io$/i.test(location.hostname) || location.hostname === 'www.fovplanner.com')) {
+if (/github\.io$|^(www\.)?fovplanner\.com$|^www\.lightframeastro\.app$/i.test(location.hostname)) {
   $('#movedBanner').hidden = false;
   $('#movedExport').addEventListener('click', () => { $('#exportImgs').checked = true; exportBackup(); track('moved-export'); });
   $('#movedClose').addEventListener('click', () => { $('#movedBanner').hidden = true; });
@@ -7131,7 +7134,7 @@ if ((/github\.io$/i.test(location.hostname) || location.hostname === 'www.fovpla
 // Just arrived from an old address: say what happened
 if (window.__mrpMoved) {
   const mv = window.__mrpMoved, b = $('#movedBanner');
-  b.querySelector('div').innerHTML = `Your setup from <b>${esc(mv.from.replace(/^https?:\/\//, ''))}</b> ${mv.fresh ? 'has been moved here' : mv.merged ? 'has been added to the one already here' : 'matches the one already here'}. Please use <b>fovplanner.com</b> from now on.`
+  b.querySelector('div').innerHTML = `Your setup from <b>${esc(mv.from.replace(/^https?:\/\//, ''))}</b> ${mv.fresh ? 'has been moved here' : mv.merged ? 'has been added to the one already here' : 'matches the one already here'}. Lightframe now lives at <b>${esc(location.host)}</b>: update your bookmark${window.navigator.standalone || matchMedia('(display-mode: standalone)').matches ? '' : ' (and if you installed the app, add it to your home screen again from here)'}.`
     + (mv.n ? ` ${mv.n} private image${mv.n > 1 ? 's are' : ' is'} still stored at the old address: <a href="${esc(mv.from)}?stay">open it</a> to download a backup with images, then use <i>Import backup</i> here (Gear tab).` : '');
   b.hidden = false; $('#movedClose').addEventListener('click', () => { b.hidden = true; });
   track('moved-auto');
@@ -7142,7 +7145,7 @@ if (window.__mrpMoved) {
 const SYNC_KEYS = ['mrp.v1', 'mrp.optics'];
 const syncCfg = () => { try { const c = JSON.parse(localStorage.getItem('mrp.sync') || 'null'); return c && c.name && c.pin ? c : null; } catch { return null; } };
 const syncSetCfg = (c) => { try { c ? localStorage.setItem('mrp.sync', JSON.stringify(c)) : localStorage.removeItem('mrp.sync'); } catch {} };
-const syncOk = !!(window.crypto?.subtle) && /(^|\.)fovplanner\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+const syncOk = !!(window.crypto?.subtle) && /(^|\.)(fovplanner\.com|lightframeastro\.app)$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 let syncReady = false, syncTimer = null, syncBusy = false;
 const syncName = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, '');
 const syncKeyCache = new Map();
@@ -7231,7 +7234,7 @@ function syncOffer(r) {   // the page was already open: don't reload under the p
 const syncMsg = (t) => { const el = $('#syncState'); if (el) el.textContent = syncCfg() ? `· on · ${t}` : ''; };
 function renderSync(prefillName) {
   const box = $('#syncBody'), c = syncCfg(); if (!box) return;
-  if (!syncOk) { box.innerHTML = 'Sync works on <a href="https://fovplanner.com/">fovplanner.com</a>.'; return; }
+  if (!syncOk) { box.innerHTML = 'Sync works on <a href="https://lightframeastro.app/">lightframeastro.app</a>.'; return; }
   if (!c) {
     box.innerHTML = `Keep the same equipment, rigs, places, wish list and settings on every computer, phone and browser.
       Pick a sync name and a 6-digit PIN here, then enter the same two on your other devices.
@@ -7714,7 +7717,7 @@ function exoVis(p, t) {   // is the transit (plus 30 min either side) in darknes
 function exoDay(ms) { return 'night of ' + new Date(ms + state.site.tz * 3600e3 - 8 * 3600e3).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }   // a transit at 01:00 belongs to the night before
 function renderExo() {
   const box = $('#exoList'); if (!box) return;
-  if (exoState !== 'done') { box.textContent = exoState === 'failed' ? 'Could not load the NASA Exoplanet Archive right now (works on fovplanner.com once worker.js is deployed). Try again later.' : 'Loading the NASA Exoplanet Archive…'; if (exoState === 'idle') exoLoad(); return; }
+  if (exoState !== 'done') { box.textContent = exoState === 'failed' ? 'Could not load the NASA Exoplanet Archive right now (works on lightframeastro.app once worker.js is deployed). Try again later.' : 'Loading the NASA Exoplanet Archive…'; if (exoState === 'idle') exoLoad(); return; }
   const nights = +$('#exoNights').value || 7, maxV = +$('#exoMag').value || 11, minD = +$('#exoDepth').value || 0.5, full = $('#exoFull').checked;
   const { tz } = state.site, d0 = tonightISO(), [y, mo, d] = d0.split('-').map(Number);
   const from = Date.UTC(y, mo - 1, d, 16) - tz * 3600e3, to = from + (nights - 1) * 864e5 + 16 * 3600e3;
