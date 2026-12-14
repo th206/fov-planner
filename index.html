@@ -284,6 +284,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   #hud { position: absolute; left: 10px; bottom: 44px; background: rgba(10,13,20,.78); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 20; }
   .dustlbl { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; flex: none; }
   .dustlbl input { width: auto !important; margin: 0; flex: none; }
+  #toolsBtn { display: none; }
   #boostBox > span { white-space: nowrap; }
   #boostBox { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; z-index: 20; display: flex; align-items: center; gap: 8px;
     background: rgba(10,13,20,.78); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--muted); }
@@ -295,6 +296,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     #boostBox { left: 104px; right: 8px; transform: none; top: 46px; padding: 4px 8px; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
     #boostBox select { flex: 1 1 120px; min-width: 0; }
     #boostBox span { display: none; } #boostBox input { width: 70px; } #boostBox select { max-width: 130px; }
+    /* phones: the map options sit behind a ⚙ button so the sky stays clear (like the rigs legend) */
+    #toolsBtn { display: block; position: absolute; top: 46px; right: 8px; z-index: 21; width: 38px; height: 38px; padding: 0; font-size: 19px; line-height: 1;
+      background: rgba(10,13,20,.85); border: 1px solid var(--line); border-radius: 8px; color: var(--text); }
+    #toolsBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+    main:not(.toolsopen) #boostBox { display: none; }
+    main.toolsopen #boostBox { right: 54px; }
     #surveyCredit { top: auto; bottom: 8px; right: 8px; }
     #hud { display: none; }
     #legend { left: 8px; right: 8px; bottom: 44px; font-size: 11px; }
@@ -390,7 +397,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .note { font-size: 12px; color: var(--muted); }
   /* Tabs: one job per screen */
   #tabs { display: flex; gap: 4px; position: sticky; top: -14px; z-index: 6; background: var(--bg); padding: 6px 0; margin: -4px 0 -2px; }
-  #tabs button { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
+  #tabs button { flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
     background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
   #tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--panel-2); font-weight: 600; }
   #tabs .ti { font-size: 14px; }
@@ -515,7 +522,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-14c</p>
+        <p class="note" id="appVersion">Version 2026-12-14d</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -936,6 +943,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <button type="button" id="annBtn" class="measurebtn" title="Label every known object inside your widest frame: deep-sky objects, named bright stars, comets and stars with exoplanets">✎ Annotate</button>
       <button type="button" id="measureBtn" class="measurebtn" title="Measure the angle between two points: tap a star or object, then a second one (Esc to stop)">⟷ Measure</button>
     </div>
+    <button type="button" id="toolsBtn" aria-expanded="false" title="Map options: survey, faint detail, photos, exoplanets, dust, annotate, measure">⚙</button>
     <div id="legend"></div>
     <div id="measureBox" hidden></div>
     <div id="annBox" hidden></div>
@@ -1330,6 +1338,12 @@ function updateLegend() {
   el.style.display = list.length ? '' : 'none';
 }
 // the rig list on the map: open by default on wide screens, folded to a small chip on phones; the choice is remembered
+function setTools(open) {   // phones: show or hide the map options bar
+  document.querySelector('main').classList.toggle('toolsopen', open); $('#toolsBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  try { localStorage.setItem('mrp.tools', open ? '1' : '0'); } catch {}
+}
+$('#toolsBtn').addEventListener('click', (e) => { e.stopPropagation(); setTools(!document.querySelector('main').classList.contains('toolsopen')); });
+try { if (localStorage.getItem('mrp.tools') === '1') document.querySelector('main').classList.add('toolsopen'), $('#toolsBtn').setAttribute('aria-expanded', 'true'); } catch {}
 function legendOpen() { try { const v = localStorage.getItem('mrp.legend'); if (v != null) return v === '1'; } catch {} return !window.matchMedia('(max-width: 600px)').matches; }
 $('#legend').addEventListener('click', (e) => { e.stopPropagation(); try { localStorage.setItem('mrp.legend', legendOpen() ? '0' : '1'); } catch {} updateLegend(); });
 
