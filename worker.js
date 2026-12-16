@@ -265,17 +265,21 @@ async function planApi(req, env, p) {
   if (u.n >= dailyMax && !owner) fail('The AI planner has reached today\'s limit. Please try again tomorrow.', 429);
   if (!owner && (u.ips?.[ip] || 0) >= perIp) return json({ error: `You have used today's ${perIp} plans. More tomorrow!`, left: 0 }, 429, H);
   const user = `Tonight's data:\n${JSON.stringify(b.data)}\n\nUser's request: ${String(b.ask || '').slice(0, 400) || '(none: make the best plan)'}`;
+  // Newer models may "think" before answering; that thinking counts against max_tokens and once used up all 4000, leaving
+  // no plan. Ask for a direct answer (thinking off) with more room; if the API doesn't accept the switch, retry without it.
+  let noThink = true;
   const call = async (structured) => fetch(env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': env.ANTHROPIC_VERSION || '2023-06-01' },
     body: JSON.stringify({
-      model, max_tokens: 4000,
+      model, max_tokens: 12000, ...(noThink ? { thinking: { type: 'disabled' } } : {}),
       system: [{ type: 'text', text: PLAN_SYSTEM + (structured ? '' : '\n\nJSON schema:\n' + JSON.stringify(PLAN_SCHEMA)), cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: user }],
       ...(structured ? { output_config: { format: { type: 'json_schema', schema: PLAN_SCHEMA } } } : {}),
     }),
   });
   let r = await call(true);
+  if (r.status === 400) { const t = await r.text(); if (/thinking/i.test(t)) { noThink = false; r = await call(true); } else if (/output_config|json_schema|format/i.test(t)) r = await call(false); else fail('The AI service refused the request: ' + t.slice(0, 200), 502); }
   if (r.status === 400) { const t = await r.text(); if (/output_config|json_schema|format/i.test(t)) r = await call(false); else fail('The AI service refused the request: ' + t.slice(0, 200), 502); }
   if (r.status === 429 || r.status === 529) fail('The AI service is busy. Try again in a minute.', 503);
   if (!r.ok) fail(`The AI service answered ${r.status}.`, 502);
