@@ -398,7 +398,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   /* Tabs: one job per screen */
   #tabs { display: flex; gap: 4px; position: sticky; top: -14px; z-index: 6; background: var(--bg); padding: 6px 0; margin: -4px 0 -2px; }
   #tabs button { flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+    background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  @media (min-width: 861px) { #tabs { gap: 3px; } #tabs button { gap: 3px; padding: 7px 2px; } #tabs button .ti { font-size: 11px; } }
   #tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--panel-2); font-weight: 600; }
   #tabs .ti { font-size: 14px; }
   #app[data-tab="frame"] section[data-tab]:not([data-tab="frame"]),
@@ -406,7 +407,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   #app[data-tab="sky"] section[data-tab]:not([data-tab="sky"]),
   #app[data-tab="gear"] section[data-tab]:not([data-tab="gear"]),
   #app[data-tab="gallery"] section[data-tab]:not([data-tab="gallery"]),
-  #app[data-tab="exo"] section[data-tab]:not([data-tab="exo"]) { display: none; }
+  #app[data-tab="exo"] section[data-tab]:not([data-tab="exo"]),
+  #app[data-tab="tools"] section[data-tab]:not([data-tab="tools"]) { display: none; }
+  .toolcard { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .toolcard:first-of-type { border-top: none; }
+  .toolcard .ticon { font-size: 26px; line-height: 1; flex: none; width: 36px; text-align: center; }
+  .toolcard b { color: var(--text); } .toolcard p { margin: 3px 0 6px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
   .exorow { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); margin: 5px 0; font-size: 12.5px; }
   .exorow .exot { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
   .exorow button { float: right; margin-left: 6px; }
@@ -522,7 +528,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-14d</p>
+        <p class="note" id="appVersion">Version 2026-12-19</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -531,6 +537,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <button type="button" role="tab" data-go="exo"><span class="ti">◐</span><span>Exo</span></button>
       <button type="button" role="tab" data-go="sky"><span class="ti">☁</span><span>Sky</span></button>
       <button type="button" role="tab" data-go="gallery"><span class="ti">▦</span><span>Gallery</span></button>
+      <button type="button" role="tab" data-go="tools"><span class="ti">⚒&#xFE0E;</span><span>Tools</span></button>
       <button type="button" role="tab" data-go="gear"><span class="ti">⚙</span><span>Gear</span></button>
     </nav>
 
@@ -834,6 +841,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         Images stay in this browser and show up whenever their part of the sky is in view.</div></details>
     </section>
 
+
+    <section data-tab="tools" class="card" id="toolsCard">
+      <h2>Astronomy tools</h2>
+      <div class="toolcard"><div class="ticon">🎯</div><div><b>Collimation Camera Viewer</b>
+        <p>Live view from a USB collimation camera with adjustable alignment circles, zoom and a self-calibration step. Works with OCAL and other USB collimation cameras, endoscope cameras and webcams in a focuser adapter. Runs in your browser; the camera image never leaves your computer.</p>
+        <a class="icon" href="/tools/collimation.html" target="_blank" rel="noopener" style="display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:7px;color:var(--text);text-decoration:none">Open the viewer ↗</a>
+        <span class="note"> · desktop Chrome or Edge</span></div></div>
+      <div class="toolcard"><div class="ticon">📡</div><div><b>Build your own SkyStation</b> <span class="tag warn">coming soon</span>
+        <p>An open-source station for your observing site: sky temperature (clouds), wind and dew, sending live readings to the Sky tab. Build guide, parts list and firmware are being prepared, and we are looking for a few testers.</p></div></div>
+      <div class="note" style="margin-top:6px">Ideas for a tool? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Tell us</a>.</div>
+    </section>
 
     <section data-tab="gear" class="card" id="syncCard">
       <h2>Sync across devices <span class="note" id="syncState" style="text-transform:none;letter-spacing:0"></span></h2>
@@ -3950,7 +3968,7 @@ function showerAt(sh, peakMs) {   // best hour around the peak night: radiant he
 function skyEvents() {
   const now = Date.now(), horizon = now + 120 * 864e5, out = [];
   for (const sh of SHOWERS) {
-    let peak = sunLonTime(sh[2], now - 3 * 864e5);
+    let peak = sunLonTime(sh[2], now - 864e5);   // a shower drops off the list a day after its peak (the morning after the peak night)
     if (peak > horizon) continue;
     const a = showerAt(sh, peak);
     out.push({ kind: 'shower', ms: peak, sh, ...a });
@@ -6881,7 +6899,7 @@ $('#camScrews').addEventListener('change', (e) => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = ['frame', 'tonight', 'exo', 'sky', 'gallery', 'gear'];
+const TABS = ['frame', 'tonight', 'exo', 'sky', 'gallery', 'tools', 'gear'];
 function setTab(name, quiet) {
   if (!TABS.includes(name)) name = 'frame';
   const app = $('#app'), was = app.dataset.tab;
