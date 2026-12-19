@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collimation Camera Viewer · Lightframe Astro Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free browser viewer for USB collimation cameras: alignment circles, zoom, snapshots and a rotation self-calibration. Works with OCAL and other USB collimation cameras, endoscope cameras and webcams.">
+<link rel="canonical" href="https://lightframeastro.app/tools/collimation.html">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --panel: rgba(12,17,30,.94); --fg:#e6eaf2; --muted:#8e99ad; --line:#263043; --accent:#6ea8ff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:#000; color:var(--fg);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
+  #stage { position:absolute; inset:0; overflow:hidden; }
+  #stage.picking { cursor: crosshair; }
+  #wrap { position:absolute; left:50%; top:50%; transform-origin: 0 0; }
+  video, #test { display:block; width:100%; height:100%; }
+  [hidden] { display:none !important; }
+  #overlay { position:absolute; inset:0; pointer-events:none; }
+  #panel { position:absolute; top:10px; right:10px; width:310px; max-height:calc(100% - 20px);
+    overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  #panel.hidden { display:none; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  .sub { color:var(--muted); font-size:11.5px; margin-bottom:8px; }
+  .sub a { color:var(--accent); }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
+  .row { display:flex; align-items:center; gap:6px; margin:4px 0; }
+  .row label { flex:0 0 78px; color:var(--muted); }
+  .row input[type=range] { flex:1; min-width:0; accent-color: var(--accent); }
+  .row input[type=number] { width:72px; background:#0b0f18; color:var(--fg); border:1px solid #333; border-radius:5px; padding:3px 5px; }
+  .row .val { width:44px; text-align:right; font-variant-numeric: tabular-nums; color:var(--muted); }
+  select, button { background:#0b0f18; color:var(--fg); border:1px solid #33405a; border-radius:6px; padding:5px 9px; font:inherit; }
+  select { width:100%; }
+  button { cursor:pointer; } button:hover { border-color:#5a6a8a; }
+  button.primary { background: var(--accent); color:#08101f; border-color: var(--accent); font-weight:600; }
+  input[type=color] { width:28px; height:22px; padding:0; border:none; background:none; }
+  #status { color:var(--muted); font-size:12px; margin-top:6px; }
+  #calMsg { margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(110,168,255,.14); font-size:12px; }
+  #hint { position:absolute; left:10px; bottom:10px; color:#777; font-size:12px; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; }
+  details { margin-top:8px; } summary { cursor:pointer; color:var(--fg); }
+  details .txt { color:var(--muted); font-size:12px; line-height:1.5; margin-top:6px; }
+  details ol, details ul { padding-left:18px; margin:4px 0; }
+  .note { color:var(--muted); font-size:11px; margin-top:10px; line-height:1.45; }
+  #empty { position:absolute; left:50%; top:50%; transform:translate(-60%,-50%); max-width:460px; color:var(--muted); text-align:center; line-height:1.6; padding:20px; }
+  #empty b { color:var(--fg); }
+  @media (max-width: 700px) { #panel { width: calc(100% - 20px); max-height: 55%; top:auto; bottom:10px; } #hint { display:none; } #empty { transform:translate(-50%,-80%); } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="empty"><b>Collimation Camera Viewer</b><br>Plug in your USB collimation camera, choose it in the panel and press <b>Start camera</b>.<br>No camera handy? Try the <b>Test pattern</b>.</div>
+  <div id="wrap">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="test" hidden></canvas>
+    <canvas id="overlay"></canvas>
+  </div>
+</div>
+
+<div id="panel">
+  <h1>🎯 Collimation Camera Viewer</h1>
+  <div class="sub">Part of <a href="/">Lightframe Astro Planner</a> · free · runs in your browser, nothing is uploaded</div>
+  <div class="row"><select id="camSel"><option>Looking for cameras…</option></select></div>
+  <div class="btns">
+    <button id="startBtn" class="primary">Start camera</button>
+    <button id="testBtn">Test pattern</button>
+  </div>
+  <div id="status">Not started</div>
+
+  <h2>Optical centre</h2>
+  <div class="btns">
+    <button id="calBtn" title="Find the true centre by rotating the camera 180° in the focuser">Calibrate by rotation</button>
+    <button id="resetCentre">Image centre</button>
+  </div>
+  <div id="calMsg" hidden></div>
+  <div class="row"><label>Centre X</label><input type="number" id="cx" step="0.1"><span class="val">%</span></div>
+  <div class="row"><label>Centre Y</label><input type="number" id="cy" step="0.1"><span class="val">%</span></div>
+  <details><summary>Have a calibration code from your camera's maker?</summary>
+    <div class="txt">Some cameras (e.g. OCAL) come with a per-unit centre in sensor pixels. Enter it with the sensor size it refers to:
+      <div class="row"><label>Code X / Y</label><input type="number" id="codeX" placeholder="x"><input type="number" id="codeY" placeholder="y"></div>
+      <div class="row"><label>Sensor W / H</label><input type="number" id="codeW" value="4000"><input type="number" id="codeH" value="3000"></div>
+      <button id="codeApply">Use this centre</button>
+    </div></details>
+
+  <h2>Circles (radius, % of image height)</h2>
+  <div id="rings"></div>
+  <div class="row"><label>Line width</label><input type="range" id="lw" min="1" max="6" step="0.5"><span class="val" id="lwV"></span></div>
+  <div class="row"><label>Crosshair</label><input type="checkbox" id="xhair"><label style="flex:0 0 auto">Centre dot</label><input type="checkbox" id="dot"></div>
+
+  <h2>View</h2>
+  <div class="row"><label>Zoom</label><input type="range" id="zoom" min="1" max="6" step="0.1"><span class="val" id="zoomV"></span></div>
+  <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.3" max="3" step="0.05"><span class="val" id="brightV"></span></div>
+  <div class="row"><label>Contrast</label><input type="range" id="contrast" min="0.3" max="3" step="0.05"><span class="val" id="contrastV"></span></div>
+  <div class="row"><label>Rotate 180°</label><input type="checkbox" id="rot"><label style="flex:0 0 auto">Mirror</label><input type="checkbox" id="mirror"></div>
+  <div class="btns" style="margin-top:8px">
+    <button id="freeze">Freeze</button>
+    <button id="snap">Save snapshot</button>
+    <button id="resetAll">Reset all</button>
+  </div>
+
+  <details><summary>How to collimate a Newtonian with it</summary><div class="txt"><ol>
+    <li><b>Calibrate once:</b> press <i>Calibrate by rotation</i> and follow the two clicks (or enter your camera's code). The circles then sit on the focuser's true axis.</li>
+    <li><b>Secondary first:</b> tilt and rotate the secondary until its edge is round and centred in the circles, and the primary's reflection sits inside it.</li>
+    <li><b>Then the primary:</b> adjust the primary's screws until the centre spot (the ring on the primary) sits on the red centre circle.</li>
+    <li>Check again after tightening the lock screws; <i>Freeze</i> and <i>Save snapshot</i> help compare before and after.</li>
+  </ol>SCTs and refractors: use it to centre the reflections the same way; a star test at night is the final check.</div></details>
+  <details><summary>Which cameras work?</summary><div class="txt"><ul>
+    <li>Any camera your computer sees as a normal webcam (USB video class): OCAL and other USB collimation cameras, USB endoscope cameras, webcams.</li>
+    <li>It must sit centred in the focuser: a 1.25″ / 2″ barrel or a snug adapter.</li>
+    <li>Astro guide and planetary cameras (ZWO, QHY …) usually need their maker's driver, which browsers can't use.</li>
+    <li>Browsers: desktop Chrome and Edge. Safari, tablets and phones are untested (mobile browsers often can't use USB cameras); tell us how it goes.</li>
+  </ul></div></details>
+  <div class="note">Not affiliated with OCAL or any camera maker. Settings are saved in this browser.</div>
+</div>
+<div id="hint">H: hide/show panel · F: full screen · Space: freeze · scroll: zoom</div>
+
+<script>
+(() => {
+  // The centre is kept as a fraction of the image (0–1), so it works for any camera resolution.
+  const DEFAULTS = {
+    fx: 0.5, fy: 0.5, lw: 2, xhair: true, dot: true,
+    zoom: 1, bright: 1, contrast: 1, rot: false, mirror: false,
+    rings: [
+      { on: true,  r: 2,  color: "#ff3b3b" },
+      { on: true,  r: 12, color: "#33dd66" },
+      { on: true,  r: 25, color: "#3fa0ff" },
+      { on: true,  r: 40, color: "#ffd23f" },
+      { on: false, r: 48, color: "#ff66dd" },
+    ],
+  };
+  const KEY = "lfCollimation.v1";
+  let S;
+  try { S = Object.assign(structuredClone(DEFAULTS), JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch { S = structuredClone(DEFAULTS); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  const $ = id => document.getElementById(id);
+  const video = $("video"), test = $("test"), overlay = $("overlay"), wrap = $("wrap"), stage = $("stage");
+  let stream = null, srcW = 0, srcH = 0, frozen = false, usingTest = false;
+
+  // ---------- controls ----------
+  function bindRange(id, key, fmt = v => v) {
+    const el = $(id), out = $(id + "V");
+    el.value = S[key];
+    const upd = () => { S[key] = parseFloat(el.value); if (out) out.textContent = fmt(S[key]); save(); layout(); };
+    el.addEventListener("input", upd); if (out) out.textContent = fmt(S[key]);
+  }
+  function bindCheck(id, key) {
+    const el = $(id); el.checked = S[key];
+    el.addEventListener("change", () => { S[key] = el.checked; save(); layout(); });
+  }
+  bindRange("lw", "lw"); bindRange("zoom", "zoom", v => v.toFixed(1) + "×");
+  bindRange("bright", "bright", v => v.toFixed(2)); bindRange("contrast", "contrast", v => v.toFixed(2));
+  bindCheck("xhair", "xhair"); bindCheck("dot", "dot"); bindCheck("rot", "rot"); bindCheck("mirror", "mirror");
+
+  const cxEl = $("cx"), cyEl = $("cy");
+  const syncCentre = () => { cxEl.value = (S.fx * 100).toFixed(1); cyEl.value = (S.fy * 100).toFixed(1); };
+  syncCentre();
+  cxEl.addEventListener("input", () => { S.fx = Math.min(1, Math.max(0, (+cxEl.value || 0) / 100)); save(); layout(); });
+  cyEl.addEventListener("input", () => { S.fy = Math.min(1, Math.max(0, (+cyEl.value || 0) / 100)); save(); layout(); });
+  $("resetCentre").onclick = () => { S.fx = 0.5; S.fy = 0.5; syncCentre(); save(); layout(); };
+  $("codeApply").onclick = () => {
+    const x = +$("codeX").value, y = +$("codeY").value, w = +$("codeW").value, h = +$("codeH").value;
+    if (!(w > 0 && h > 0) || !(x >= 0 && x <= w) || !(y >= 0 && y <= h)) { calMsg("Enter a code inside the sensor size."); return; }
+    S.fx = x / w; S.fy = y / h; syncCentre(); save(); layout(); calMsg("Centre set from the calibration code.");
+  };
+
+  function buildRings() {
+    const box = $("rings"); box.innerHTML = "";
+    S.rings.forEach((ring) => {
+      const row = document.createElement("div"); row.className = "row";
+      row.innerHTML = `<input type="checkbox" ${ring.on ? "checked" : ""}>
+        <input type="color" value="${ring.color}">
+        <input type="range" min="0.5" max="60" step="0.25" value="${ring.r}">
+        <span class="val">${ring.r}</span>`;
+      const [chk, col, rng, val] = row.children;
+      chk.onchange = () => { ring.on = chk.checked; save(); draw(); };
+      col.oninput = () => { ring.color = col.value; save(); draw(); };
+      rng.oninput = () => { ring.r = +rng.value; val.textContent = ring.r; save(); draw(); };
+      box.appendChild(row);
+    });
+  }
+  buildRings();
+  $("resetAll").onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
+
+  // ---------- camera ----------
+  async function listCams() {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const sel = $("camSel"), prev = sel.value;
+    sel.innerHTML = "";
+    devs.forEach((d, i) => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || `Camera ${i + 1}`; sel.appendChild(o); });
+    if (!devs.length) sel.innerHTML = "<option>No camera found</option>";
+    let saved = null; try { saved = localStorage.getItem(KEY + ".cam"); } catch {}
+    const pick = devs.find(d => d.deviceId === prev) || devs.find(d => d.deviceId === saved)
+      || devs.find(d => !/facetime|built-in|integrated|front|back/i.test(d.label)) || devs[0];   // prefer an external camera
+    if (pick) sel.value = pick.deviceId;
+  }
+
+  async function startCam() {
+    if (!navigator.mediaDevices?.getUserMedia) { status("This browser doesn't allow camera access here. Use desktop Chrome or Edge."); return; }
+    stopCam();
+    const id = $("camSel").value;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: id && id.length > 20 ? { exact: id } : undefined,
+        width: { ideal: 4096 }, height: { ideal: 3072 } }, audio: false });   // ask for the camera's largest mode
+    } catch (e) { status("Camera error: " + e.message + (e.name === "NotAllowedError" ? " — allow camera access in the address bar." : "")); return; }
+    usingTest = false; test.hidden = true; video.hidden = false; $("empty").hidden = true;
+    video.srcObject = stream;
+    const st = stream.getVideoTracks()[0].getSettings();
+    if (st.deviceId) try { localStorage.setItem(KEY + ".cam", st.deviceId); } catch {}
+    await listCams();
+    if (st.deviceId) $("camSel").value = st.deviceId;
+    video.onloadedmetadata = () => {
+      srcW = video.videoWidth; srcH = video.videoHeight;
+      status(`${stream.getVideoTracks()[0].label || "Camera"} · ${srcW}×${srcH}. If your camera offers several sizes, the full-sensor one keeps the calibrated centre valid.`);
+      layout();
+    };
+  }
+  function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+
+  function showTest() {
+    stopCam(); usingTest = true; video.hidden = true; test.hidden = false; $("empty").hidden = true;
+    srcW = 1600; srcH = 1200; test.width = srcW; test.height = srcH;
+    const g = test.getContext("2d");
+    g.fillStyle = "#111"; g.fillRect(0, 0, srcW, srcH);
+    // a simulated Newtonian view: drawtube, secondary, primary reflection, spider vanes, centre spot (slightly off-centre)
+    const c = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); };
+    const ox = 820, oy = 590;
+    c(800, 600, 560, "#2a2a2a"); c(ox, oy, 330, "#555"); c(ox + 12, oy + 6, 270, "#8a8a8a");
+    g.strokeStyle = "#222"; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(ox + 12, oy + 6 - 270); g.lineTo(ox + 12, oy + 6 + 270);
+    g.moveTo(ox + 12 - 270, oy + 6); g.lineTo(ox + 12 + 270, oy + 6); g.stroke();
+    c(ox + 12, oy + 6, 95, "#333"); c(ox + 12, oy + 6, 14, "#eee");
+    status(`Test pattern ${srcW}×${srcH} (no camera)`);
+    layout();
+  }
+  const status = m => { $("status").textContent = m; };
+  const calMsg = m => { const el = $("calMsg"); el.hidden = !m; el.textContent = m || ""; };
+
+  // ---------- self-calibration: a point on the focuser axis stays put when the camera turns 180° ----------
+  let cal = null;   // { step: 1 | 2, a: [fx, fy] }
+  $("calBtn").onclick = () => {
+    if (!srcW) { calMsg("Start the camera first."); return; }
+    cal = { step: 1 }; stage.classList.add("picking");
+    calMsg("1/2 · Click a small sharp feature near the middle (e.g. the centre spot on the primary).");
+  };
+  stage.addEventListener("click", (e) => {
+    if (!cal || !srcW) return;
+    const r = wrap.getBoundingClientRect();
+    let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    if (S.mirror) x = 1 - x;            // display → camera image coordinates
+    if (S.rot) { x = 1 - x; y = 1 - y; }
+    if (cal.step === 1) {
+      cal = { step: 2, a: [x, y] };
+      calMsg("2/2 · Now turn the camera 180° in the focuser (don't move the telescope), then click the same feature again.");
+    } else {
+      S.fx = (cal.a[0] + x) / 2; S.fy = (cal.a[1] + y) / 2;
+      cal = null; stage.classList.remove("picking"); syncCentre(); save(); layout();
+      calMsg(`Calibrated: centre at ${(S.fx * 100).toFixed(1)}% × ${(S.fy * 100).toFixed(1)}%. Repeat once more to check; the two results should agree closely.`);
+    }
+  });
+
+  // ---------- layout & drawing ----------
+  function layout() {
+    if (!srcW) return;
+    const W = innerWidth, H = innerHeight;
+    const fit = Math.min(W / srcW, H / srcH);
+    const dw = srcW * fit, dh = srcH * fit;
+    wrap.style.width = dw + "px"; wrap.style.height = dh + "px";
+    const p = centrePx(dw, dh), z = S.zoom;   // zoom about the calibrated centre
+    const tx = -p.x * z + (p.x - dw / 2), ty = -p.y * z + (p.y - dh / 2);
+    wrap.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
+    const media = usingTest ? test : video;
+    media.style.transform = ((S.rot ? " rotate(180deg)" : "") + (S.mirror ? " scaleX(-1)" : "")).trim() || "none";
+    media.style.filter = `brightness(${S.bright}) contrast(${S.contrast})`;
+    const dpr = devicePixelRatio || 1;
+    overlay.width = Math.round(dw * dpr * Math.min(z, 3)); overlay.height = Math.round(dh * dpr * Math.min(z, 3));
+    overlay.style.width = dw + "px"; overlay.style.height = dh + "px";
+    draw();
+  }
+  // the centre in display px; rotation and mirroring flip the image about its middle, so flip the point too
+  function centrePx(dw, dh) {
+    let x = S.fx * dw, y = S.fy * dh;
+    if (S.rot) { x = dw - x; y = dh - y; }
+    if (S.mirror) x = dw - x;
+    return { x, y };
+  }
+  function draw() {
+    if (!srcW) return;
+    const dw = parseFloat(wrap.style.width), dh = parseFloat(wrap.style.height), k = overlay.width / dw;
+    const g = overlay.getContext("2d");
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, dw, dh);
+    const p = centrePx(dw, dh), lw = S.lw / S.zoom;
+    g.lineWidth = lw;
+    if (S.xhair) {
+      g.strokeStyle = "rgba(255,255,255,.55)"; g.setLineDash([8 / S.zoom, 6 / S.zoom]);
+      g.beginPath(); g.moveTo(0, p.y); g.lineTo(dw, p.y); g.moveTo(p.x, 0); g.lineTo(p.x, dh); g.stroke(); g.setLineDash([]);
+    }
+    S.rings.forEach(r => { if (!r.on) return; g.strokeStyle = r.color; g.lineWidth = lw; g.beginPath(); g.arc(p.x, p.y, r.r / 100 * dh, 0, Math.PI * 2); g.stroke(); });
+    if (S.dot) { g.fillStyle = "#ff3b3b"; g.beginPath(); g.arc(p.x, p.y, Math.max(1.5, 2.5 / S.zoom), 0, Math.PI * 2); g.fill(); }
+  }
+
+  // ---------- other actions ----------
+  $("startBtn").onclick = startCam;
+  $("testBtn").onclick = showTest;
+  $("camSel").onchange = () => { if (stream) startCam(); };
+  $("freeze").onclick = toggleFreeze;
+  function toggleFreeze() {
+    if (usingTest) return;
+    frozen = !frozen; frozen ? video.pause() : video.play();
+    $("freeze").textContent = frozen ? "Resume" : "Freeze";
+  }
+  $("snap").onclick = () => {
+    const src = usingTest ? test : video;
+    if (!srcW) return;
+    const c = document.createElement("canvas"); c.width = srcW; c.height = srcH;
+    const g = c.getContext("2d");
+    g.filter = `brightness(${S.bright}) contrast(${S.contrast})`;
+    if (S.rot) { g.translate(srcW, srcH); g.rotate(Math.PI); }
+    if (S.mirror) { g.translate(srcW, 0); g.scale(-1, 1); }
+    g.drawImage(src, 0, 0, srcW, srcH);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.filter = "none";
+    const p = centrePx(srcW, srcH);
+    g.lineWidth = S.lw * srcH / 1000;
+    S.rings.forEach(r => { if (!r.on) return; g.strokeStyle = r.color; g.beginPath(); g.arc(p.x, p.y, r.r / 100 * srcH, 0, Math.PI * 2); g.stroke(); });
+    const a = document.createElement("a");
+    a.download = "collimation_" + new Date().toISOString().replace(/[:.]/g, "-") + ".png";
+    a.href = c.toDataURL("image/png"); a.click();
+  };
+  addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === "h" || e.key === "H") $("panel").classList.toggle("hidden");
+    else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else if (e.key === " ") { e.preventDefault(); toggleFreeze(); }
+    else if (e.key === "Escape" && cal) { cal = null; stage.classList.remove("picking"); calMsg(""); }
+  });
+  stage.addEventListener("wheel", e => {
+    e.preventDefault();
+    S.zoom = Math.min(6, Math.max(1, S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    $("zoom").value = S.zoom; $("zoomV").textContent = S.zoom.toFixed(1) + "×"; save(); layout();
+  }, { passive: false });
+  addEventListener("resize", layout);
+  navigator.mediaDevices?.addEventListener?.("devicechange", listCams);
+  if (navigator.mediaDevices?.enumerateDevices) listCams().catch(() => {});
+})();
+</script>
+</body>
+</html>
