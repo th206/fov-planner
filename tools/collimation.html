@@ -207,6 +207,8 @@
     } catch (e) { status("Camera error: " + e.message + (e.name === "NotAllowedError" ? " — allow camera access in the address bar." : "")); return; }
     usingTest = false; test.hidden = true; video.hidden = false; $("empty").hidden = true;
     video.srcObject = stream;
+    setRunning(true);
+    stream.getVideoTracks()[0].addEventListener("ended", () => { stopCam(); status("Camera disconnected (unplugged or in use by another app)."); });
     const st = stream.getVideoTracks()[0].getSettings();
     if (st.deviceId) try { localStorage.setItem(KEY + ".cam", st.deviceId); } catch {}
     await listCams();
@@ -217,7 +219,12 @@
       layout();
     };
   }
-  function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+  function stopCam() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; video.srcObject = null; setRunning(false);
+    if (frozen) { frozen = false; $("freeze").textContent = "Freeze"; }
+  }
+  function setRunning(on) { const b = $("startBtn"); b.textContent = on ? "Stop camera" : "Start camera"; b.classList.toggle("primary", !on); }
 
   function showTest() {
     stopCam(); usingTest = true; video.hidden = true; test.hidden = false; $("empty").hidden = true;
@@ -303,7 +310,7 @@
   }
 
   // ---------- other actions ----------
-  $("startBtn").onclick = startCam;
+  $("startBtn").onclick = () => { if (stream) { stopCam(); status("Camera stopped. The camera light should go off; it's safe to unplug."); } else startCam(); };
   $("testBtn").onclick = showTest;
   $("camSel").onchange = () => { if (stream) startCam(); };
   $("freeze").onclick = toggleFreeze;
