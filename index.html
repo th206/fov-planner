@@ -528,7 +528,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-19</p>
+        <p class="note" id="appVersion">Version 2026-12-20</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1832,7 +1832,25 @@ async function tapOnce(host, adql, ms) {
     return (j.data || []).map((row) => Object.fromEntries(j.metadata.map((m, k) => [m.name, row[k]])));
   } finally { clearTimeout(timer); }
 }
+// On our own site, ask our server first (/api/tap in worker.js): it tries both SIMBAD sites with more patience and keeps
+// answers for a week, so repeat lookups are instant and a slow SIMBAD rarely shows here.
+const TAP_PROXY = /(^|\.)(fovplanner\.com|lightframeastro\.app)$/.test(location.hostname) ? '/api/tap' : null;
+async function tapProxy(adql, ms) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(TAP_PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: adql }), signal: ctl.signal });
+    if (!r.ok) { const e = new Error('SIMBAD error ' + r.status); e.status = r.status; throw e; }
+    const j = await r.json();
+    return (j.data || []).map((row) => Object.fromEntries(j.metadata.map((m, k) => [m.name, row[k]])));
+  } finally { clearTimeout(timer); }
+}
 async function tap(adql, ms = 15000) {
+  if (TAP_PROXY) {
+    try { return await tapProxy(adql, Math.max(ms, 26000)); }
+    catch (e) {   // our server answered that both SIMBAD sites are down: no point asking them again from here
+      if (e.status === 502) { const err = new Error('SIMBAD is not responding right now — try again in a few minutes.'); err.offline = true; throw err; }
+    }   // our server itself unreachable: ask SIMBAD directly
+  }
   const order = [tapFirst, 1 - tapFirst];
   let last;
   for (let k = 0; k < order.length; k++) {
@@ -4991,7 +5009,19 @@ function drawAltChart() {
   for (const a of [0, 30, 60, 90]) { ctx.beginPath(); ctx.moveTo(padL, Y(a)); ctx.lineTo(W - 4, Y(a)); ctx.stroke(); ctx.fillText(a + '°', 2, Y(a) + 3); }
   ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ffb45488'; ctx.beginPath(); ctx.moveTo(padL, Y(30)); ctx.lineTo(W - 4, Y(30)); ctx.stroke(); ctx.setLineDash([]);
   for (let h = 0; h <= 16; h += 2) { const lh = (16 + h) % 24; ctx.fillText(String(lh).padStart(2, '0'), X(t0 + h * 3600e3) - 6, H - 3); }
-  const t = state.target; if (!t) { $('#altSum').textContent = ''; return; }
+  const now = Date.now(), nowIn = now > t0 && now < t0 + span;
+  const nowLine = (alt) => {   // dotted line at the current time (only when the chart shows tonight), with the target's height then
+    if (!nowIn) return;
+    const x = X(now), d2 = new Date(now + tz * 3600e3), hm = `${String(d2.getUTCHours()).padStart(2, '0')}:${String(d2.getUTCMinutes()).padStart(2, '0')}`;
+    ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, 4 + ph); ctx.stroke(); ctx.setLineDash([]);
+    const lab = alt == null ? `now ${hm}` : `now ${hm} · ${alt > 0 ? Math.round(alt) + '°' : 'below horizon'}`;
+    ctx.font = '600 10px system-ui'; const tw = ctx.measureText(lab).width + 8, lx = Math.min(Math.max(x - tw / 2, padL), W - 4 - tw);
+    ctx.fillStyle = '#0b0f1ae6'; ctx.fillRect(lx, 5, tw, 14); ctx.fillStyle = '#ffffff'; ctx.fillText(lab, lx + 4, 15.5);
+    if (alt != null && alt > 0) { ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#6ea8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, Y(alt), 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  };
+  const t = state.target; if (!t) { nowLine(null); $('#altSum').textContent = ''; return; }
   const hz = siteHorizon(), minA = state.tn.minAlt || 30, pts = [];
   let good = 0, lost = 0, peak = -90, peakT = t0;
   for (let i = 0; i <= N; i++) {
@@ -5022,6 +5052,7 @@ function drawAltChart() {
     ctx.beginPath(); ctx.arc(x, yy, 2, 0, 2 * Math.PI); ctx.fill();
   }
   ctx.textAlign = 'start';
+  if (nowIn) nowLine(skyClear(t.ra, t.dec, now, minA, hz).alt);
   // where it rises, culminates and sets (within this night window)
   const above = pts.filter(([, c]) => c.alt > 0), dirTxt = (() => {
     if (!above.length) return '';
@@ -5036,6 +5067,8 @@ function drawAltChart() {
   setTimeout(renderSats, 0);
   $('#altSum').innerHTML = `Highest ${peak.toFixed(0)}° at ${String(lt.getUTCHours()).padStart(2, '0')}:${String(lt.getUTCMinutes()).padStart(2, '0')} · <b style="color:var(--text)">${(good / 3600e3).toFixed(1)} h</b> above ${minA}°${hz ? ' and clear of obstructions' : ''} in astronomical darkness${lost >= 1800e3 ? ` <span class="note">(${(lost / 3600e3).toFixed(1)} h lost behind trees/buildings)</span>` : ''}${dirTxt}`;
 }
+
+setInterval(() => { if (!document.hidden && ['tonight', 'sky'].includes($('#app').dataset.tab)) drawAltChart(); }, 60000);   // keep the "now" line moving
 
 /* ---------- Weather & seeing (Open-Meteo) ---------- */
 const WX_HOURLY = ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'relative_humidity_2m', 'temperature_2m',

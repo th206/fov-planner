@@ -23,6 +23,7 @@ export default {
       if (p === '/api/plan' || p.startsWith('/api/plan/')) return await planApi(req, env, p);
       if (p === '/api/exo') return await exoList(req, ctx);
       if (p === '/api/parent') return await parentBody(url, ctx);
+      if (p === '/api/tap') return await tapProxy(req, ctx);
       if (p === '/api/where') {   // the visitor's approximate location from Cloudflare (city level), for a sensible first-visit site; not stored
         const c = req.cf || {};
         return json({ lat: c.latitude ?? null, lon: c.longitude ?? null, city: c.city || null, country: c.country || null, tz: c.timezone || null }, 200, { 'cache-control': 'no-store' });
@@ -335,6 +336,32 @@ async function exoList(req, ctx) {
   const res = new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
   if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone())); else await cache.put(key, res.clone());
   return res;
+}
+// SIMBAD name lookups and field searches through Cloudflare: tries Strasbourg, then the Harvard mirror, with more patience
+// than a phone on a slow network, and keeps each answer at the edge for a week (object data hardly ever changes), so a
+// popular target answers instantly even when SIMBAD itself is slow or down.
+const TAP_UP = ['https://simbad.cds.unistra.fr', 'https://simbad.cfa.harvard.edu'];
+async function tapProxy(req, ctx) {
+  if (req.method !== 'POST') fail('POST an ADQL query.', 405);
+  let q; try { q = String((await req.json()).q || ''); } catch { fail('Bad request.'); }
+  if (!q || q.length > 6000 || !/^\s*SELECT\s/i.test(q)) fail('Bad query.');
+  const key = new Request('https://lightframeastro.app/api/tap?h=' + hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(q)))), cache = caches.default;
+  const hit = await cache.match(key); if (hit) return hit;
+  let last = 'no answer';
+  for (const host of TAP_UP) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal });
+      if (!r.ok) { last = host + ' ' + r.status; continue; }
+      const j = await r.json();
+      if (!Array.isArray(j.data) || !Array.isArray(j.metadata)) { last = host + ' bad answer'; continue; }
+      const res = new Response(JSON.stringify({ metadata: j.metadata.map((m) => ({ name: m.name })), data: j.data }),
+        { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800', 'x-simbad-host': new URL(host).host } });
+      if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone())); else await cache.put(key, res.clone());
+      return res;
+    } catch (e) { last = host + (e.name === 'AbortError' ? ' timed out' : ' ' + e.message); } finally { clearTimeout(tm); }
+  }
+  fail('SIMBAD did not answer (' + last + ').', 502);
 }
 // Parent bodies of meteor showers (comets and asteroids): orbit, size and class from JPL's Small-Body Database, cached
 // for a day. The page works out the current distance from the orbit itself.
