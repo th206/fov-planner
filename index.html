@@ -491,7 +491,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       var remap = { scopes: {}, cams: {} };
       var addBy = function (key, same) { a[key] = a[key] || []; (b[key] || []).forEach(function (x) {
         var hit = null; a[key].forEach(function (y) { if (!hit && same(x, y)) hit = y; });
-        if (hit) { if (remap[key]) remap[key][x.id] = hit.id; } else { a[key].push(x); merged = true; } }); };
+        if (hit) { if (remap[key]) remap[key][x.id] = hit.id; }
+        else { if (x.id != null && a[key].some(function (y) { return y.id === x.id; })) x.id = String(x.id) + Math.random().toString(36).slice(2, 6); a[key].push(x); merged = true; } }); };
       addBy('scopes', function (x, y) { return x.id === y.id || (x.name === y.name && +x.fl === +y.fl); });
       addBy('cams', function (x, y) { return x.id === y.id || (x.name === y.name && +x.wpx === +y.wpx); });
       (b.rigs || []).forEach(function (r) { r.scope = remap.scopes[r.scope] || r.scope; r.cam = remap.cams[r.cam] || r.cam; });
@@ -528,7 +529,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-20</p>
+        <p class="note" id="appVersion">Version 2026-12-21</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1110,6 +1111,23 @@ const state = {
 };
 state.site = { ...state.defaultSite };
 if (!state.places) state.places = [{ ...state.defaultSite }];
+// Exact duplicate rigs (same telescope, camera, reducer, mosaic, filter, rotation and guider) can appear when two saved
+// setups are merged (moving address, sync). Keep one of each; if any copy was switched on, the kept one is on.
+(() => {
+  // every rig needs its own id: the rig cards are matched to rigs by id, so two rigs sharing one showed the same card
+  // twice while the other rig (still drawn on the map) had no card at all
+  const ids = new Set(); let fixed = false;
+  for (const r of state.rigs || []) { if (!r.id || ids.has(r.id)) { r.id = newId(); fixed = true; } ids.add(r.id); }
+  if (fixed) setTimeout(saveStore, 0);
+  const seen = new Map(), out = [];
+  for (const r of state.rigs || []) {
+    const k = JSON.stringify([r.scope, r.cam, +r.factor || 1, r.cols || 1, r.rows || 1, +r.overlap || 0, r.filter || '', Math.round(+r.rot || 0), r.oag || null]);
+    const prev = seen.get(k);
+    if (prev) { if (r.on) prev.on = true; continue; }
+    seen.set(k, r); out.push(r);
+  }
+  if (out.length < (state.rigs || []).length) { state.rigs = out; setTimeout(saveStore, 0); }
+})();
 if (!state.tn.v2) { if (!state.tn.types.includes('snr')) state.tn.types.push('snr'); state.tn.v2 = true; }   // SNRs became their own category
 if (!state.tn.v3) { if (state.tn.types.includes('gal') && !state.tn.types.includes('grp')) state.tn.types.push('grp'); state.tn.v3 = true; }   // galaxy pairs, triplets and groups got their own category
 const scopeById = (id) => state.scopes.find((s) => s.id === id);
