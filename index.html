@@ -185,6 +185,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   html.celestial .parentbox .pk, html.celestial .parentbox .pnum { font-family: 'Audiowide', sans-serif; font-weight: 400; }
   .proj { border-top: 1px solid var(--line); padding: 10px 0; } .proj:first-child { border-top: none; padding-top: 2px; }
   .proj .pt { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .proj .pt b { font-size: 14px; color: var(--text); }
+  .proj .pgoalin { width: 54px; padding: 1px 4px; font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 1px dashed var(--muted); border-radius: 6px; }
   .proj .pbar { position: relative; height: 10px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; margin: 6px 0 4px; }
   .proj .pbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #c58bff, #7fe3ff); border-radius: 6px; }
   .proj table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
@@ -569,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-23d</p>
+        <p class="note" id="appVersion">Version 2026-12-23e</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -8076,14 +8077,16 @@ function renderProjects(openId) {
   const newBtn = canNew ? `<button type="button" class="icon" data-pact="new">＋ New project: ${esc(normId(t.mainId || t.name))}</button>` : '';
   if (!ps.length) { box.innerHTML = `<div class="note">No projects yet. Load a target (Planner tab) and press <b>◎ Project</b> on its card, or: </div><div style="margin-top:6px">${newBtn || '<span class="note">search for a target first.</span>'}</div>`; return; }
   box.innerHTML = (newBtn ? `<div style="margin-bottom:6px">${newBtn}</div>` : '') + ps.map((p) => {
-    const { by, tot } = projTotals(p), goal = projGoal(p) * 3600, pct = goal ? Math.min(100, Math.round(tot / goal * 100)) : 0;
+    const hasF = Object.values(p.fgoals || {}).some((x) => +x > 0), { by, tot } = projTotals(p), goal = projGoal(p) * 3600, pct = goal ? Math.min(100, Math.round(tot / goal * 100)) : 0;
     const rig = state.rigs.find((r) => r.id === p.rig), g = rig && rigGeom(rig);
     const rigTxt = g ? `${esc(g.s.name)} · ${esc(g.c.name)}` : '<span class="note">no rig chosen</span>';
     const open = projOpen === p.id;
     const filters = [...new Set([...Object.keys(p.fgoals || {}).filter((f) => +p.fgoals[f] > 0), ...Object.keys(by)])];
     const head = `<div class="pt"><b>${esc(p.label)}</b> <span class="note">${esc(p.t.typeDesc || '')}</span>${goal && tot >= goal ? ' <span class="tag good">✓ goal reached</span>' : ''}</div>
       <div class="note">${rigTxt}</div>
-      <div style="margin-top:4px"><b style="color:var(--text)">${fmtHM(tot)}</b> <span class="note">/ ${projGoal(p) || '?'}h collected</span></div>
+      <div style="margin-top:4px"><b style="color:var(--text)">${fmtHM(tot)}</b> <span class="note">/ ${hasF
+        ? `<b title="The sum of your filter goals: change them in the table below">${projGoal(p)}h</b>`
+        : `<input type="number" min="0.5" step="0.5" data-pgoal value="${p.goal || ''}" class="pgoalin" title="Your goal: tap to change" aria-label="Goal in hours">h`} collected</span>${hasF ? '' : ' <span class="note" style="font-size:11px">✎ goal</span>'}</div>
       <div class="pbar" title="${pct}%"><i style="width:${pct}%"></i></div><div class="note">${pct}%</div>`;
     if (!open) return `<div class="proj" data-pid="${p.id}">${head}<div class="pbtns"><button type="button" data-pact="open">Details ▾</button></div></div>`;
     const ol = projOutlook(p), dayName = (iso, d) => d === 0 ? 'tonight' : new Date(iso + 'T12:00Z').toLocaleDateString(undefined, { weekday: 'long' });
@@ -8114,9 +8117,9 @@ function renderProjects(openId) {
       ${filters.length ? `<table><tr><th>Filter</th><th>Collected</th><th>Goal</th><th>Remaining</th></tr>${rows}</table>` : '<div class="note" style="margin:6px 0">No sessions yet: add your first below.</div>'}
       <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button></div>
       ${form}
-      <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · goal &amp; rig</summary>
+      <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · rig</summary>
         <div style="margin:6px 0">${sess || '<span class="note">No sessions yet.</span>'}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">${Object.values(p.fgoals || {}).some((x) => +x > 0) ? `<span class="note">Total goal ${projGoal(p)} h (the sum of the filter goals)</span>` : `<label class="note">Total goal <input type="number" min="0.5" step="0.5" data-pgoal value="${p.goal || ''}" style="width:64px"> h</label>`}
+        <div class="row" style="gap:6px;flex-wrap:wrap">${hasF ? `<span class="note">Total goal ${projGoal(p)} h = the sum of the filter goals. Clear them to set one total instead.</span>` : ''}
           <label class="note">Rig <select data-prig style="max-width:220px">${rigOpts}</select></label></div>
         <div class="row" style="margin-top:6px"><button type="button" class="icon ghost" data-pact="delete">Delete project</button></div></details>
       <div class="pbtns"><button type="button" data-pact="close">Hide details ▴</button></div></div>`;
