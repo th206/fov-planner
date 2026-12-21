@@ -569,7 +569,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-23</p>
+        <p class="note" id="appVersion">Version 2026-12-23d</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -8101,12 +8101,10 @@ function renderProjects(openId) {
         <label>Filter <input data-pf="filter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px"></label></div>
         <div class="row" style="margin-top:4px"><label>Subs <input type="number" data-pf="n" min="1" value="20" style="width:64px"></label> × <label><input type="number" data-pf="exp" min="1" value="300" style="width:64px"> s</label>
         <button type="button" class="primary" data-pact="addsess">Add session</button> <button type="button" data-pact="closeform">Cancel</button></div></div>`
-      : projForm === 'names' ? `<div class="pform">Paste the list of your light-frame file names (e.g. from ASIAIR or N.I.N.A.). Exposure, filter and date are read from the names; darks, flats and bias are skipped.
+      : projForm === 'names' ? `<div class="pform">Paste the list of your light-frame file names (e.g. from ASIAIR or N.I.N.A.). Exposure, filter, camera and date are read from the names; darks, flats and bias are skipped.
         <textarea data-pf="names" placeholder="Light_M42_300.0s_Bin1_533MC_gain100_20261218-221500_-10.0C_0001.fit"></textarea>
-        <div class="row" style="margin-top:4px"><span class="note">Filter when the name has none:</span> <input data-pf="nfilter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px">
-        <button type="button" class="primary" data-pact="parsenames">Read names</button> <button type="button" data-pact="closeform">Cancel</button></div><div data-pf="preview"></div></div>`
+        <div class="row" style="margin-top:4px"><button type="button" class="primary" data-pact="parsenames">Read names</button> <button type="button" data-pact="closeform">Cancel</button></div><div data-pf="preview"></div></div>`
       : projForm === 'fits' ? `<div class="pform"><div data-pf="preview">Choose your light frames: <button type="button" data-pact="pickfits">Pick files…</button> <button type="button" data-pact="pickdir">Pick a folder…</button>
-        <div class="row" style="margin-top:6px"><span class="note">Filter when the header has none:</span> <input data-pf="ffilter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px"></div>
         <div class="note" style="margin-top:4px">Only the small header at the start of each file is read, on this device. Nothing is uploaded.</div></div>
         <div class="row" style="margin-top:4px"><button type="button" data-pact="closeform">Cancel</button></div></div>` : '';
     const rigOpts = state.rigs.map((r) => { const gg = rigGeom(r); return `<option value="${r.id}" ${r.id === p.rig ? 'selected' : ''}>${gg ? esc(gg.s.name + ' + ' + gg.c.name) : '?'}</option>`; }).join('');
@@ -8130,27 +8128,48 @@ function projAddSessions(p, list, src) {
 }
 function projGroup(items) {   // [{date, filter, exp}] → sessions grouped by night, filter and exposure
   const g = new Map();
-  for (const it of items) { const k = `${it.date}|${it.filter}|${it.exp}`; const v = g.get(k) || { date: it.date, filter: it.filter, exp: it.exp, n: 0 }; v.n++; g.set(k, v); }
-  return [...g.values()].sort((a, b) => a.date.localeCompare(b.date) || a.filter.localeCompare(b.filter));
+  for (const it of items) { const k = `${it.date}|${it.filter}|${it.exp}|${it.filter ? '' : it.kind}`; const v = g.get(k) || { date: it.date, filter: it.filter, kind: it.kind, cam: it.cam, exp: it.exp, n: 0 }; v.n++; g.set(k, v); }
+  return [...g.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.filter || '').localeCompare(b.filter || ''));
 }
+// Colour (OSC) cameras usually record no filter: often there is none, so ask, suggesting the rig's filter.
+// Mono cameras always image through a filter, so frames without one must be told which.
+function camOfText(t) {
+  const m = String(t || '').match(/(?:ASI|QHY|POA|ATR|SV|Uranus|Ares|Neptune)?[-\s_]?(\d{3,4})\s*(MC|MM|M|C)(?:[-\s_]?(?:Pro|Duo|Air))?(?=[_\-\s.]|$)/i);
+  if (m && /^(MC|MM)$/i.test(m[2])) return { kind: /MM/i.test(m[2]) ? 'mono' : 'colour', cam: m[0].replace(/^[-\s_]+/, '').trim() };
+  if (/(^|[_\-\s.])OSC([_\-\s.]|$)/i.test(t)) return { kind: 'colour', cam: 'OSC' };
+  return null;
+}
+function projRigKind(p) { const r = state.rigs.find((x) => x.id === p.rig), g = r && rigGeom(r); return g ? (camKind(g.c) === 'mono' ? 'mono' : 'colour') : null; }
 function projPreview(p, el, groups, note, src) {
   if (!groups.length) { el.innerHTML = `<div class="note" style="margin-top:6px">${note || 'No light frames found.'}</div>`; return; }
-  const tot = groups.reduce((a, g) => a + g.n * g.exp, 0);
+  const rk = projRigKind(p);
+  for (const g of groups) if (!g.filter && !g.kind) g.kind = rk || 'colour';
+  { const m = new Map(); for (const g of groups) { const k = `${g.date}|${g.filter}|${g.exp}|${g.filter ? '' : g.kind}`, v = m.get(k); if (v) { v.n += g.n; v.cam = v.cam || g.cam; } else m.set(k, { ...g }); } groups = [...m.values()]; }
+  const tot = groups.reduce((a, g) => a + g.n * g.exp, 0), cnt = (k) => groups.filter((g) => !g.filter && g.kind === k).reduce((a, g) => a + g.n, 0);
+  const camsOf = (k) => [...new Set(groups.filter((g) => !g.filter && g.kind === k && g.cam).map((g) => g.cam))].slice(0, 2).join(', ');
+  const rf = (() => { const r = state.rigs.find((x) => x.id === p.rig), f = r && filterById(r.filter); return f ? (f.type === 'db' ? 'Dual narrowband' : f.name) : ''; })();
+  for (const g of groups) if (!g.filter) g.kind = 'colour';   // mono frames always name their filter (ASIAIR puts it in the name)
+  const nc = cnt('colour');
+  const ask = (nc ? `<div class="pform" style="margin-top:6px">🎨 <b>${nc} frame${nc === 1 ? '' : 's'}</b> from a colour camera${camsOf('colour') ? ` (${esc(camsOf('colour'))})` : ''} ${nc === 1 ? "doesn't" : "don't"} record a filter. Colour cameras often shoot without one. If you used a filter, enter it:
+      <div class="row" style="margin-top:4px"><input data-pf="miss-colour" list="projFilterList" value="${esc(rf || 'No filter')}" style="width:220px"></div></div>` : '')
+    + '';
   el.innerHTML = `<div style="margin-top:6px"><b>${groups.reduce((a, g) => a + g.n, 0)} light frames · ${fmtHM(tot)}</b>${note ? `<div class="note">${note}</div>` : ''}
-    ${groups.map((g) => `<div class="sess"><span>${esc(g.date)} · ${esc(g.filter)} · ${g.n} × ${g.exp} s</span></div>`).join('')}
-    <div class="row" style="margin-top:4px"><button type="button" class="primary" data-pact="confirmadd">Add to project</button> <button type="button" data-pact="closeform">Cancel</button></div></div>`;
+    ${groups.map((g) => `<div class="sess"><span>${esc(g.date)} · ${g.filter ? esc(g.filter) : `<i class="note">filter not recorded</i>`}${g.cam && g.filter ? ` <span class="note">${esc(g.cam)}</span>` : ''} · ${g.n} × ${g.exp} s</span></div>`).join('')}
+    ${ask}
+    <div class="row" style="margin-top:4px"><button type="button" class="primary" data-pact="confirmadd">Add to project</button> <button type="button" data-pact="closeform">Cancel</button> <span class="note" data-pf="pmsg"></span></div></div>`;
   el._pending = { groups, src };
 }
 const FILTER_TOKEN = /(?:^|[_\-\s.])(Ha|H-?alpha|OIII|O3|SII|S2|Lum|L|R|G|B|RGB|OSC|L-?eXtreme|L-?eNhance|L-?Ultimate|ALP-?T|Duo|DualBand|Dual|SV220|HO|H-O|HaOIII|NBZ|UV-?IR|L-?Pro|CLS)(?=[_\-\s.]|$)/i;
-function filterName(raw, fallback) {
-  if (!raw) return fallback;
+function filterName(raw, fallback = null) {
+  if (!raw || !String(raw).trim()) return fallback;
   const t = String(raw).trim(), u = t.toUpperCase().replace(/[-\s]/g, '');
   if (/^(HA|HALPHA|H)$/.test(u)) return 'Ha'; if (/^(OIII|O3)$/.test(u)) return 'OIII'; if (/^(SII|S2)$/.test(u)) return 'SII';
+  if (/^(HA|HALPHA|H)\d/.test(u) || /^HA\d+NM$/.test(u)) return 'Ha'; if (/^(OIII|O3|O)(\d|$)/.test(u)) return 'OIII'; if (/^(SII|S2|S)(\d|$)/.test(u)) return 'SII';
   if (/^(L|LUM|LUMINANCE)$/.test(u)) return 'L'; if (/^(R|RED)$/.test(u)) return 'R'; if (/^(G|GREEN)$/.test(u)) return 'G'; if (/^(B|BLUE)$/.test(u)) return 'B';
   if (/EXTREME|ENHANCE|ULTIMATE|ALPT|DUO|DUAL|SV220|HO$|^H\/?O|HAOIII|HOIII|NBZ|QUADBAND|TRIBAND/.test(u)) return 'Dual narrowband';
   return t;
 }
-function parseNames(text, fallback) {
+function parseNames(text) {
   const items = []; let skipped = 0, noExp = 0;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim(); if (!line) continue;
@@ -8158,16 +8177,19 @@ function parseNames(text, fallback) {
     if (/(^|[_\-\s.])(dark|flat|bias|offset|darkflat)s?([_\-\s.]|$)/i.test(base)) { skipped++; continue; }
     const em = base.match(/(?:^|[_\-\s])(\d+(?:\.\d+)?)\s*(?:s|sec|secs)(?=[_\-\s.]|$)/i) || base.match(/EXP(?:OSURE)?[_\-]?(\d+(?:\.\d+)?)/i);
     if (!em) { noExp++; continue; }
-    const fm = base.match(FILTER_TOKEN);
+    // ASIAIR: Light_<target>_<exp>s_Bin1[_<camera>]_<filter>_gain…: the slot after Bin holds whatever name the filter wheel uses (Ha7nm, Red, S…)
+    const slot = base.match(/_Bin\d+_(?:(?:ASI)?\d{3,4}M[CM](?:[-\s]?Pro)?_)?([^_]+)_(?:gain|g\d|\d{8})/i);
+    const fm = slot && !/^(gain\d*|g?\d+|-?\d+(\.\d+)?C|(ASI)?\d{3,4}M[CM].*)$/i.test(slot[1]) ? [null, slot[1]] : base.match(FILTER_TOKEN);
     const dm = base.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?:[-_T]?(\d{2})[-_:]?(\d{2}))?/);
     let date = tonightISO();
     if (dm) { const d = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3])); if (dm[4] != null && +dm[4] < 12) d.setUTCDate(d.getUTCDate() - 1); date = d.toISOString().slice(0, 10); }
-    items.push({ date, filter: filterName(fm?.[1], fallback), exp: Math.round(+em[1] * 10) / 10 });
+    const cm = camOfText(base);
+    items.push({ date, filter: filterName(fm?.[1]), kind: cm?.kind, cam: cm?.cam, exp: Math.round(+em[1] * 10) / 10 });
   }
   const note = [skipped ? `${skipped} calibration frames skipped` : '', noExp ? `${noExp} names without an exposure time skipped` : ''].filter(Boolean).join(' · ');
   return { groups: projGroup(items), note };
 }
-async function readFitsLights(files, fallback) {
+async function readFitsLights(files) {
   const items = []; let skipped = 0, bad = 0; const objects = new Set();
   for (const f of files) {
     if (!/\.(fits?|fts)$/i.test(f.name)) continue;
@@ -8178,7 +8200,9 @@ async function readFitsLights(files, fallback) {
       const exp = +(h.EXPTIME ?? h.EXPOSURE ?? h.EXP ?? NaN); if (!(exp > 0)) { bad++; continue; }
       const t = Date.parse(String(h['DATE-OBS'] || h.DATE || '').replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(String(h['DATE-OBS'] || '')) ? '' : 'Z'));
       if (h.OBJECT) objects.add(String(h.OBJECT).trim());
-      items.push({ date: isFinite(t) ? nightOf(t) : tonightISO(), filter: filterName(h.FILTER || h.FILTER1, fallback), exp: Math.round(exp * 10) / 10 });
+      const ins = String(h.INSTRUME || h.CAMERA || '').trim(), cm = camOfText(ins) || camOfText(f.name);
+      const kind = h.BAYERPAT || h.COLORTYP || h.CFATYPE ? 'colour' : cm?.kind;
+      items.push({ date: isFinite(t) ? nightOf(t) : tonightISO(), filter: filterName(h.FILTER || h.FILTER1 || h.FILTNAME), kind, cam: cm?.cam || ins || undefined, exp: Math.round(exp * 10) / 10 });
     } catch { bad++; }
   }
   return { items, skipped, bad, objects };
@@ -8198,16 +8222,15 @@ document.addEventListener('click', async (e) => {
     if (!(n > 0 && exp > 0)) return;
     projAddSessions(p, [{ date: v('date') || tonightISO(), filter: (v('filter') || '').trim() || 'No filter', n, exp }], 'manual');
   } else if (act === 'parsenames') {
-    const r = parseNames(card.querySelector('[data-pf="names"]').value, (card.querySelector('[data-pf="nfilter"]').value || '').trim() || 'No filter');
+    const r = parseNames(card.querySelector('[data-pf="names"]').value);
     projPreview(p, card.querySelector('[data-pf="preview"]'), r.groups, r.note, 'names');
   } else if (act === 'pickfits' || act === 'pickdir') {
     const inp = $(act === 'pickdir' ? '#projFitsDir' : '#projFits');
-    const ff = (card.querySelector('[data-pf="ffilter"]')?.value || '').trim();
     inp.onchange = async () => {
       const files = [...inp.files]; inp.value = '';
       const prev = card.querySelector('[data-pf="preview"]'); if (!files.length) return;
       prev.textContent = `Reading ${files.length} file headers…`;
-      const r = await readFitsLights(files, ff || projDefaultFilter(p));
+      const r = await readFitsLights(files);
       const names = [p.label, p.t.name, p.t.mainId, ...(p.t.aliases || [])].filter(Boolean).map((x) => normId(String(x)).toLowerCase().replace(/\s+/g, ''));
       const other = [...r.objects].filter((o) => !names.some((n) => o.toLowerCase().replace(/\s+/g, '').includes(n) || n.includes(o.toLowerCase().replace(/\s+/g, ''))));
       const note = [r.skipped ? `${r.skipped} calibration frames skipped` : '', r.bad ? `${r.bad} files without an exposure time skipped` : '',
@@ -8217,7 +8240,9 @@ document.addEventListener('click', async (e) => {
     inp.click();
   } else if (act === 'confirmadd') {
     const prev = b.closest('[data-pf="preview"]'), pend = prev?._pending; if (!pend) return;
-    projAddSessions(p, pend.groups, pend.src);
+    const val = (k) => (prev.querySelector(`[data-pf="miss-${k}"]`)?.value || '').trim();
+    const fix = (k) => { const v = val(k) || 'No filter'; return filterName(v, v); };
+    projAddSessions(p, pend.groups.map((g) => ({ ...g, filter: g.filter || fix(g.kind) })), pend.src);
   } else if (act === 'delsess') { p.sessions = p.sessions.filter((s) => s.id !== b.dataset.sid); saveStore(); projPlanMemo.clear(); renderProjects(p.id); }
   else if (act === 'delete') { if (!confirm(`Delete the project "${p.label}" and its ${p.sessions.length} sessions?`)) return; state.projects = state.projects.filter((x) => x !== p); saveStore(); projMark(); renderProjects(); }
   else if (act === 'frame' || act === 'plan') {
