@@ -404,22 +404,25 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     html.celestial #tabs button { font-size: 9.5px; letter-spacing: 0; } }
   #tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--panel-2); font-weight: 600; }
   /* each tab has its own colour: the icon always, and the whole tab when selected, so they are easy to tell apart */
-  #tabs button[data-go="frame"] { --tc: #6ea8ff; } #tabs button[data-go="tonight"] { --tc: #ffd24f; } #tabs button[data-go="exo"] { --tc: #ffa54a; }
-  #tabs button[data-go="sky"] { --tc: #4fd1ff; } #tabs button[data-go="gallery"] { --tc: #c58bff; } #tabs button[data-go="tools"] { --tc: #7ee08a; }
-  #tabs button[data-go="gear"] { --tc: #b4bdcc; }
+  #tabs button[data-go="tonight"] { --tc: #ffd24f; } #tabs button[data-go="planner"] { --tc: #6ea8ff; } #tabs button[data-go="projects"] { --tc: #c58bff; }
+  #tabs button[data-go="observatory"] { --tc: #4fd1ff; } #tabs button[data-go="tools"] { --tc: #7ee08a; }
+  .tagline { font-size: 13px; color: var(--text); margin: 3px 0 2px; font-weight: 600; }
+  .ctas { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; }
+  .cta { font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+  .cta[data-cta="tonight"] { background: #ffd24f; color: #1a1400; border-color: #ffd24f; font-weight: 600; }
+  .cta[data-cta="planner"] { border-color: #6ea8ff; color: #9cc3ff; } .cta[data-cta="tools"] { border-color: #7ee08a; color: #9ce8a5; }
+  html.celestial .tagline { font-family: 'Audiowide', sans-serif; font-weight: 400; letter-spacing: .03em; color: #a8f0ff; }
   #tabs button { overflow: hidden; white-space: nowrap; }
   #tabs button .ti { color: var(--tc); }
   #tabs button[aria-selected="true"] { border-color: var(--tc); color: var(--text);
     background: color-mix(in srgb, var(--tc) 22%, var(--panel)); box-shadow: inset 0 -3px 0 var(--tc); }
   #tabs button:not([aria-selected="true"]):hover { border-color: color-mix(in srgb, var(--tc) 60%, var(--line)); }
   #tabs .ti { font-size: 14px; }
-  #app[data-tab="frame"] section[data-tab]:not([data-tab="frame"]),
-  #app[data-tab="tonight"] section[data-tab]:not([data-tab="tonight"]),
-  #app[data-tab="sky"] section[data-tab]:not([data-tab="sky"]),
-  #app[data-tab="gear"] section[data-tab]:not([data-tab="gear"]),
-  #app[data-tab="gallery"] section[data-tab]:not([data-tab="gallery"]),
-  #app[data-tab="exo"] section[data-tab]:not([data-tab="exo"]),
-  #app[data-tab="tools"] section[data-tab]:not([data-tab="tools"]) { display: none; }
+  #app[data-tab="tonight"] section[data-tab]:not([data-tab~="tonight"]),
+  #app[data-tab="planner"] section[data-tab]:not([data-tab~="planner"]),
+  #app[data-tab="projects"] section[data-tab]:not([data-tab~="projects"]),
+  #app[data-tab="observatory"] section[data-tab]:not([data-tab~="observatory"]),
+  #app[data-tab="tools"] section[data-tab]:not([data-tab~="tools"]) { display: none; }
   .toolcard { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
   .toolcard:first-of-type { border-top: none; }
   .toolcard .ticon { font-size: 26px; line-height: 1; flex: none; width: 36px; text-align: center; }
@@ -430,21 +433,21 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .exoctl { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0; font-size: 12.5px; }
   .exobar { position: relative; height: 8px; border-radius: 4px; background: #1d2535; margin: 5px 0 2px; overflow: hidden; }
   .exobar i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 70%, transparent); }
-  @media (min-width: 861px) { #app[data-tab="tonight"], #app[data-tab="sky"], #app[data-tab="gallery"] { grid-template-columns: 560px 1fr; } }
+  @media (min-width: 861px) { #app[data-tab="tonight"], #app[data-tab="observatory"], #app[data-tab="projects"] { grid-template-columns: 560px 1fr; } }
   details.info > summary { font-size: 12px; color: var(--muted); cursor: pointer; margin-top: 8px; list-style: none; }
   details.info > summary::-webkit-details-marker { display: none; }
   details.info > summary:hover { color: var(--text); }
   @media (max-width: 860px) {
     #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 44vh auto; height: auto; }
-    #app:not([data-tab="frame"]) { grid-template-rows: auto; }
-    #app:not([data-tab="frame"]) main { display: none; }
-    #app[data-tab="frame"] main { position: sticky; top: 0; z-index: 5; }
+    #app:not([data-tab="planner"]) { grid-template-rows: auto; }
+    #app:not([data-tab="planner"]) main { display: none; }
+    #app[data-tab="planner"] main { position: sticky; top: 0; z-index: 5; }
     #tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); z-index: 60; }
     #tabs { gap: 2px; padding-left: 4px; padding-right: 4px; }
     #tabs button { flex-direction: column; gap: 1px; font-size: 10.5px; padding: 5px 0; border: none; background: none; min-width: 0; }
     #tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--tc) 18%, transparent); color: var(--tc); box-shadow: inset 0 3px 0 var(--tc); }
     #tabs .ti { font-size: 18px; }
-    #app:not([data-tab="frame"]) aside .sub { display: none; }
+    #app:not([data-tab="tonight"]) aside .sub, #app:not([data-tab="tonight"]) aside .ctas, #app:not([data-tab="tonight"]) aside .tagline { display: none; }
     aside { padding-bottom: 84px !important; }
     aside, aside > * { min-width: 0; }
     main { order: -1; height: 44vh; }
@@ -528,32 +531,32 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div>🔭 <b>The planner has moved to <a href="https://lightframeastro.app/">lightframeastro.app</a>.</b>
     Your equipment, rigs and settings are saved per website, so take them with you:
     <b>1.</b> <button type="button" id="movedExport">Export my setup</button>
-    <b>2.</b> open <a href="https://lightframeastro.app/">lightframeastro.app</a> → Gear → Settings → <i>Import backup</i>.</div>
+    <b>2.</b> open <a href="https://lightframeastro.app/">lightframeastro.app</a> → Observatory → Settings → <i>Import backup</i>.</div>
   <button type="button" id="movedClose" class="icon ghost" aria-label="Dismiss">✕</button>
 </div>
 <div id="app">
   <aside>
     <div>
-      <h1>Lightframe <span class="h1sub">Astro Planner</span></h1>
-      <div class="sub">Frame, plan and catch tonight's sky: all your telescopes and cameras on one target. Drag the sky to compose.</div>
+      <h1>Lightframe <span class="h1sub">Astro</span></h1>
+      <div class="tagline">Make every clear night count.</div>
+      <div class="sub">Discover what to photograph, plan around your equipment and surroundings, and monitor your observing conditions.</div>
+      <div class="ctas"><button type="button" class="cta" data-cta="tonight">Plan tonight</button><button type="button" class="cta" data-cta="planner">Frame a target</button><button type="button" class="cta" data-cta="tools">Explore free tools</button></div>
       <details class="about"><summary>About</summary><div class="note">
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-21c</p>
+        <p class="note" id="appVersion">Version 2026-12-22</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
-      <button type="button" role="tab" data-go="frame"><span class="ti">⌖</span><span>Frame</span></button>
       <button type="button" role="tab" data-go="tonight"><span class="ti">★</span><span>Tonight</span></button>
-      <button type="button" role="tab" data-go="exo"><span class="ti">◐</span><span>Exo</span></button>
-      <button type="button" role="tab" data-go="sky"><span class="ti">☁</span><span>Sky</span></button>
-      <button type="button" role="tab" data-go="gallery"><span class="ti">▦</span><span>Gallery</span></button>
+      <button type="button" role="tab" data-go="planner"><span class="ti">⌖</span><span>Planner</span></button>
+      <button type="button" role="tab" data-go="projects"><span class="ti">▦</span><span>Projects</span></button>
+      <button type="button" role="tab" data-go="observatory"><span class="ti">☁</span><span>Observatory</span></button>
       <button type="button" role="tab" data-go="tools"><span class="ti">⚒&#xFE0E;</span><span>Tools</span></button>
-      <button type="button" role="tab" data-go="gear"><span class="ti">⚙</span><span>Gear</span></button>
     </nav>
 
-    <section data-tab="frame" class="card">
+    <section data-tab="planner" class="card">
       <form id="searchForm" autocomplete="off">
         <input id="q" placeholder="M31, NGC 7000, Pelican Nebula, 20 58 47 +44 20" aria-label="Target">
         <button class="primary" type="submit">Go</button>
@@ -561,14 +564,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div id="status"></div>
     </section>
 
-    <section data-tab="frame" class="card" id="sharedCard" hidden>
+    <section data-tab="planner" class="card" id="sharedCard" hidden>
       <h2>Shared framing <button class="icon ghost" id="sharedClose" title="Remove the shared frames">✕</button></h2>
       <div class="note" id="sharedInfo"></div>
       <div id="sharedList"></div>
       <div class="row" style="margin-top:8px"><button class="icon" id="sharedAdd">+ Add to my rigs</button><button class="icon ghost" id="sharedGo">⌖ Go to it</button></div>
     </section>
 
-    <section data-tab="frame" class="card" id="targetCard">
+    <section data-tab="planner" class="card" id="targetCard">
       <span class="tgtbtns"><button type="button" class="icon ghost donebtn" id="doneBtn" hidden title="Mark this target as already imaged: Tonight's list and the AI planner then rank it lower">○ Imaged?</button>
       <button type="button" class="icon ghost wishbtn" id="wishBtn" hidden title="Save this target (and its framing) to your wish list">☆ Wish list</button></span>
       <details id="tgtDetails">
@@ -585,7 +588,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <textarea id="wishNoteT" class="wishnote" rows="2" hidden placeholder="Notes for this target: filters, exposure, framing ideas…"></textarea>
     </section>
 
-    <section data-tab="frame" class="card">
+    <section data-tab="planner" class="card">
       <h2>Rigs
         <span class="row">
           <button class="icon" id="addRig" title="Add rig">+ Rig</button>
@@ -607,14 +610,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div id="hereOut" class="note" hidden></div>
     </section>
 
-    <section data-tab="frame" class="card" id="cmpCard" hidden>
+    <section data-tab="planner" class="card" id="cmpCard" hidden>
       <h2>Rig comparison <span class="note" id="cmpFor" style="text-transform:none;letter-spacing:0"></span></h2>
       <div id="cmpTable"></div>
       <div id="cmpVerdict" class="cmpverdict"></div>
       <details class="info"><summary>ⓘ How this is worked out</summary><div class="wxnote">
         <b>Detail</b> is the expected star size (FWHM) in your images: seeing, the telescope's diffraction limit and the pixel size added together (in quadrature), so a finer image scale stops helping once seeing dominates.
         <b>Time</b> is how long each rig needs, relative to the fastest, for the same signal-to-noise on faint extended detail (it scales with the f-ratio squared; point-like detail favours bigger apertures instead).
-        <b>Px across</b> is how many pixels the target spans. Seeing comes from tonight's forecast on the target when "use forecast" is ticked under Gear, otherwise from your value there.</div></details>
+        <b>Px across</b> is how many pixels the target spans. Seeing comes from tonight's forecast on the target when "use forecast" is ticked under Observatory → Settings, otherwise from your value there.</div></details>
     </section>
 
     <section data-tab="tonight" class="card" id="verdictCard">
@@ -640,7 +643,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         </div>
         <label class="note" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px">Rig <select id="aiRigSel" style="flex:1;min-width:0"></select></label>
         <div id="aiRigs" class="airigs" hidden></div>
-        <div class="note" style="font-size:11.5px;margin:-2px 0 6px">Pick the rig you are setting up tonight. The filter set on the rig (Frame → open the rig → Filter) tells the AI whether it can shoot narrowband; candidates use the type, altitude and fill filters under Tonight's targets.</div>
+        <div class="note" style="font-size:11.5px;margin:-2px 0 6px">Pick the rig you are setting up tonight. The filter set on the rig (Planner → open the rig → Filter) tells the AI whether it can shoot narrowband; candidates use the type, altitude and fill filters under Tonight's targets.</div>
         <label class="note" style="display:flex;align-items:center;gap:6px;margin:2px 0 6px">Targets
           <select id="aiStyle" style="flex:1;min-width:0"><option value="best">Best for tonight</option><option value="gems">Hidden gems: striking, rarely photographed</option><option value="popular">Showpieces</option></select></label>
         <textarea id="aiAsk" class="wishnote" rows="2" maxlength="400" placeholder="Anything else? e.g. “something I haven't shot before”, “I have an L-eNhance”, “must pack up by 2”"></textarea>
@@ -651,7 +654,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <details class="info"><summary>ⓘ How this works</summary><div class="wxnote">The planner sends the AI only what it has already worked out for this night: your chosen rigs (field, image scale, filter, wind limit), the best targets for them with the hours each one is clear of your horizon, the hour-by-hour forecast, the Moon, your sky's Bortle class and your wish list with its notes. Your site is rounded to about 10 km. The AI (Claude, by Anthropic) arranges these into a plan; check times against the Visibility chart before you rely on them. Nothing is kept after the answer is sent back.</div></details>
     </section>
 
-    <section data-tab="tonight" class="card">
+    <section data-tab="tonight planner" class="card">
       <h2><span>Visibility <span class="note loadedname" id="visName"></span></span> <input id="night" type="date" aria-label="Night of" autocomplete="off"></h2>
       <canvas id="altChart" aria-label="Altitude of target through the night"></canvas>
       <div class="altsum" id="altSum"></div>
@@ -668,12 +671,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </section>
 
 
-    <section data-tab="tonight" class="card" id="wishCard">
+    <section data-tab="projects" class="card" id="wishCard">
       <h2>Wish list <span class="note" id="wishFor" style="text-transform:none;letter-spacing:0"></span></h2>
       <div class="row note" id="wishView" style="margin:2px 0 6px;gap:6px" hidden>Show for
         <select id="wishMonth"><option value="">this night</option><option value="0">January</option><option value="1">February</option><option value="2">March</option><option value="3">April</option><option value="4">May</option><option value="5">June</option><option value="6">July</option><option value="7">August</option><option value="8">September</option><option value="9">October</option><option value="10">November</option><option value="11">December</option></select>
         <span id="wishMonthNote"></span></div>
-      <div id="wishList" class="note">Tap <b>☆ Wish list</b> on any target (Frame tab) to keep it here for planning.</div>
+      <div id="wishList" class="note">Tap <b>☆ Wish list</b> on any target (Planner tab) to keep it here for planning.</div>
     </section>
 
     <section data-tab="tonight" class="card" id="tonightCard">
@@ -724,7 +727,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </section>
 
 
-    <section data-tab="exo" class="card" id="exoCard">
+    <section data-tab="tools" class="card" id="toolsCard">
+      <h2>Astronomy tools</h2>
+      <div class="note" style="margin:-4px 0 6px">Also on this tab: <a href="#" data-jump="exoCard">Exoplanet transits</a> · <a href="#" data-jump="opticsCard">Optics check</a> (sensor tilt, back-focus, tracking). The rig comparison (sampling, detail) is under <a href="#" data-jump="cmpCard" data-tabjump="planner">Planner</a>.</div>
+      <div class="toolcard"><div class="ticon">🎯</div><div><b>Collimation Camera Viewer</b>
+        <p>Live view from a USB collimation camera with adjustable alignment circles, zoom and a self-calibration step. Works with OCAL and other USB collimation cameras, endoscope cameras and webcams in a focuser adapter. Runs in your browser; the camera image never leaves your computer.</p>
+        <a class="icon" href="/tools/collimation.html" target="_blank" rel="noopener" style="display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:7px;color:var(--text);text-decoration:none">Open the viewer ↗</a>
+        <span class="note"> · Chrome, Edge or Safari on a computer</span></div></div>
+      <div class="toolcard"><div class="ticon">📡</div><div><b>Build your own SkyStation</b> <span class="tag warn">coming soon</span>
+        <p>An open-source station for your observing site: sky temperature (clouds), wind and dew, sending live readings to the Observatory tab. Build guide, parts list and firmware are being prepared, and we are looking for a few testers.</p></div></div>
+      <div class="note" style="margin-top:6px">Ideas for a tool? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Tell us</a>.</div>
+    </section>
+    <section data-tab="tools" class="card" id="exoCard">
       <h2>Exoplanet transits <span class="note" id="exoFor" style="text-transform:none;letter-spacing:0"></span></h2>
       <div class="note">A transiting planet dims its star by a fraction of a percent for a few hours. With a camera, a stable mount and an hour of baseline either side you can record the dip yourself.</div>
       <div class="exoctl">
@@ -743,20 +757,20 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         Data: <a href="https://exoplanetarchive.ipac.caltech.edu" target="_blank" rel="noopener">NASA Exoplanet Archive</a> (composite parameters). Share your light curve with the <a href="http://var2.astro.cz/ETD/" target="_blank" rel="noopener">Exoplanet Transit Database</a>.</div></details>
     </section>
 
-    <section data-tab="exo" class="card" id="exoFindCard">
+    <section data-tab="tools" class="card" id="exoFindCard">
       <h2>Find an exoplanet</h2>
       <input id="exoQ" type="search" placeholder="Planet or star, e.g. HD 189733 b, WASP-12, 51 Peg" autocomplete="off" style="width:100%;box-sizing:border-box">
       <div id="exoFound" class="note" style="margin-top:6px"></div>
       <div class="note" id="exoCount" style="margin-top:6px"></div>
     </section>
 
-    <section data-tab="sky" class="card" id="siteCard" hidden>
+    <section data-tab="observatory" class="card" id="siteCard" hidden>
       <h2><span id="siteTitle">At your site now</span> <span class="note" id="siteAge" style="text-transform:none;letter-spacing:0"></span> <button class="icon ghost" id="siteReload" title="Refresh">↻</button></h2>
       <div id="siteWho" class="note" hidden></div>
       <div id="siteNow" class="note"></div>
     </section>
 
-    <section data-tab="sky" class="card" id="satCard">
+    <section data-tab="observatory" class="card" id="satCard">
       <details id="satDet"><summary class="cometsum"><h2 style="margin:0;display:inline">☁ Clouds now <span class="note" id="satWhen" style="text-transform:none;letter-spacing:0">· satellite</span></h2></summary>
         <div class="row" style="margin:8px 0 6px;gap:6px;flex-wrap:wrap">
           <select id="satLayer"><option value="clm">Cloud mask (white = cloud)</option><option value="ir108">Infrared 10.8 µm (bright = cold cloud tops)</option><option value="rgb_dust">Dust RGB (dust shows pink/magenta)</option></select>
@@ -773,7 +787,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       </details>
     </section>
 
-    <section data-tab="sky" class="card">
+    <section data-tab="observatory" class="card">
       <h2><span>Conditions <span class="note" id="skyWhen" style="text-transform:none;letter-spacing:0"></span></span> <button class="icon ghost" id="wxReload" title="Refresh forecast">↻</button></h2>
       <div id="goBox" class="gobox"></div>
       <div class="locbar">
@@ -832,7 +846,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div class="note" id="wxLinks" style="margin-top:8px"></div>
     </section>
 
-    <section data-tab="gallery" class="card" id="galleryCard">
+    <section data-tab="projects" class="card" id="galleryCard">
       <h2>Gallery <span class="row"><span class="note" id="galCount"></span><button class="icon" id="galAdd" hidden>+ Add image</button></span></h2>
       <div class="note" style="margin-bottom:6px">Photos by the site's author (and openly licensed reference images), shown on the sky map where they were taken. <b>Want your own photos on the map?</b> Use <b>Private images</b> below: no account or key needed, and they stay in your browser.</div>
       <label class="note"><input type="checkbox" id="galOverlay"> Show photos on the sky map (also the “Photos” switch on the map)</label>
@@ -843,7 +857,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div class="note galowner"><a href="#" id="galOwner" title="Only the site's author can add photos to this public gallery">Site owner: unlock uploads</a></div>
     </section>
 
-    <section data-tab="gallery" class="card" id="myImagesCard">
+    <section data-tab="projects" class="card" id="myImagesCard">
       <h2>Private images <span class="note" style="text-transform:none;letter-spacing:0">· this browser only</span> <span class="row"><button class="icon" id="imgAddBtn" title="Add plate-solved images">+ Add</button></span></h2>
       <input type="file" id="imgFile" multiple hidden accept=".jpg,.jpeg,.png,.fits,.fit,.fts,.wcs,.ini,.txt">
       <div id="imgList"></div>
@@ -854,34 +868,24 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </section>
 
 
-    <section data-tab="tools" class="card" id="toolsCard">
-      <h2>Astronomy tools</h2>
-      <div class="toolcard"><div class="ticon">🎯</div><div><b>Collimation Camera Viewer</b>
-        <p>Live view from a USB collimation camera with adjustable alignment circles, zoom and a self-calibration step. Works with OCAL and other USB collimation cameras, endoscope cameras and webcams in a focuser adapter. Runs in your browser; the camera image never leaves your computer.</p>
-        <a class="icon" href="/tools/collimation.html" target="_blank" rel="noopener" style="display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:7px;color:var(--text);text-decoration:none">Open the viewer ↗</a>
-        <span class="note"> · Chrome, Edge or Safari on a computer</span></div></div>
-      <div class="toolcard"><div class="ticon">📡</div><div><b>Build your own SkyStation</b> <span class="tag warn">coming soon</span>
-        <p>An open-source station for your observing site: sky temperature (clouds), wind and dew, sending live readings to the Sky tab. Build guide, parts list and firmware are being prepared, and we are looking for a few testers.</p></div></div>
-      <div class="note" style="margin-top:6px">Ideas for a tool? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Tell us</a>.</div>
-    </section>
 
-    <section data-tab="gear" class="card" id="syncCard">
+    <section data-tab="observatory" class="card" id="syncCard">
       <h2>Sync across devices <span class="note" id="syncState" style="text-transform:none;letter-spacing:0"></span></h2>
       <div id="syncBody" class="note"></div>
     </section>
 
-    <section data-tab="gear" class="card" id="siteFeedCard">
+    <section data-tab="observatory" class="card" id="siteFeedCard">
       <h2>Site sensors <span class="note" style="text-transform:none;letter-spacing:0">· live readings from your observing sites</span></h2>
       <div id="siteFeedBody" class="note"></div>
     </section>
 
-    <section data-tab="gear" class="card" id="opticsCard">
+    <section data-tab="tools" class="card" id="opticsCard">
       <h2>Optics check <span class="note" style="text-transform:none;letter-spacing:0">· tilt, spacing, tracking</span></h2>
       <div class="row"><label style="flex:1">Rig <select id="optRig" style="flex:1"></select></label>
         <button class="icon" id="optPick" onclick="document.getElementById('optFile').click()">Choose FITS sub…</button></div>
       <input type="file" id="optFile" hidden accept=".fit,.fits,.fts">
       <div class="note" id="optMsg">Pick one <b>raw, unstretched</b> FITS sub (not a stack, 30 s or longer, in focus, plenty of stars). It is analysed on this device and not uploaded.<br>
-        <span style="opacity:.85">Setting up an off-axis guider? That is on the rig itself: Frame tab → open the rig → Off-axis guider → Calibrate.</span></div>
+        <span style="opacity:.85">Setting up an off-axis guider? That is on the rig itself: Planner tab → open the rig → Off-axis guider → Calibrate.</span></div>
       <div id="optOut" hidden>
         <canvas id="optPlot" class="optplot"></canvas>
         <div class="note">Each line is a star: its length shows how stretched it is, its angle which way. Squares show the median star size in each part of the frame.</div>
@@ -905,12 +909,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div id="optHist"></div>
     </section>
 
-    <section data-tab="gear" class="card" id="gearEq">
+    <section data-tab="observatory" class="card" id="gearEq">
       <h2>Equipment <span class="row"><button class="icon" id="gearEqEdit">Edit equipment</button></span></h2>
       <div id="gearEqList"></div>
     </section>
 
-    <section data-tab="gear" class="card">
+    <section data-tab="observatory" class="card">
       <h2>Settings</h2>
       <div class="row"><label>Look
         <select id="themeSel"><option value="classic">Classic</option><option value="celestial">Celestial (sci-fi fonts)</option></select></label></div>
@@ -3920,7 +3924,7 @@ function renderWish() {
   const box = $('#wishList'); if (!box) return;
   const d = $('#night').value;
   $('#wishFor').textContent = d ? `· night of ${new Date(d + 'T12:00Z').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : '';
-  if (!state.wish.length) { box.innerHTML = 'Tap <b>☆ Wish list</b> on any target (Frame tab) to keep it here for planning. Pick another night in the Moon strip (Sky tab) to plan ahead.'; return; }
+  if (!state.wish.length) { box.innerHTML = 'Tap <b>☆ Wish list</b> on any target (Planner tab) to keep it here for planning. Pick another night in the Moon strip (Observatory tab) to plan ahead.'; return; }
   const { t0 } = nightWindow(), cur = state.target ? wishKey(state.target) : '';
   $('#wishView').hidden = false;
   const selM = $('#wishMonth').value === '' ? null : +$('#wishMonth').value;
@@ -4137,7 +4141,7 @@ async function loadSite() {
 function renderSite() {
   const d = siteData, box = $('#siteNow'); if (!box || !d) return;
   const L = d.last, H = d.hist || [];
-  if (!L) { $('#siteAge').textContent = ''; box.innerHTML = 'No readings yet. Once the CheapoDC is on the hotspot with the feed added to its firmware (Gear → Site sensors), readings appear here every couple of minutes.'; return; }
+  if (!L) { $('#siteAge').textContent = ''; box.innerHTML = 'No readings yet. Once the CheapoDC is on the hotspot with the feed added to its firmware (Observatory → Site sensors), readings appear here every couple of minutes.'; return; }
   const age = (Date.now() - L.ts) / 60e3;
   $('#siteAge').innerHTML = age < 10 ? `· ${age < 1 ? 'just now' : Math.round(age) + ' min ago'}` : `· <span class="tag ${age < 60 ? 'warn' : 'bad'}">last reading ${age < 120 ? Math.round(age) + ' min' : (age / 60).toFixed(1) + ' h'} ago</span>`;
   const f1 = (v, u, d = 1) => (Number.isFinite(v) ? `${v.toFixed(d)}${u}` : '—');
@@ -4173,7 +4177,7 @@ function renderSite() {
 function siteFeedRender() {
   const box = $('#siteFeedBody'); if (!box) return;
   const fs = state.siteFeeds || [], here = state.site;
-  const intro = `Send live readings from a CheapoDC or small weather station (temperature, humidity, dew point, heater power, wind, sky sensor) to the Sky tab, from the observing site over the phone hotspot. One feed per station.`;
+  const intro = `Send live readings from a CheapoDC or small weather station (temperature, humidity, dew point, heater power, wind, sky sensor) to the Observatory tab, from the observing site over the phone hotspot. One feed per station.`;
   if (!fs.length) { box.innerHTML = `${intro}<div class="row" style="margin-top:8px"><button type="button" class="icon" data-sact="create">Create site feed</button></div>`; return; }
   box.innerHTML = fs.map((f, i) => {
     const pl = f.place, same = pl && distKm(here.lat, here.lon, pl.lat, pl.lon) < 1;
@@ -4181,8 +4185,8 @@ function siteFeedRender() {
     return `<div class="feedbox" data-fid="${esc(f.id)}" style="${i ? 'border-top:1px solid var(--line);margin-top:10px;padding-top:10px' : ''}">
     <div class="row" style="gap:6px"><b style="color:var(--text)">Station ${fs.length > 1 ? i + 1 : ''}</b> <input data-sf="name" type="text" maxlength="60" placeholder="name shown to others, e.g. Al Rayyan desert" value="${esc(f.name || '')}" style="flex:1;min-width:0"></div>
     <div style="margin:6px 0">Location: ${placeTxt}${same ? '' : ` <button type="button" class="icon ghost" data-sact="place">Set to ${esc(here.name || 'the current place')}</button>`}
-      <div class="note">Its readings appear on the Sky tab only when the planner is set to within 25 km of this place. Moving the station (e.g. on a trip)? Select the new place on the Sky tab, then press Set.</div></div>
-    <div class="row"><label title="Readings only (never the key). Shown on the Sky tab to anyone planning within 25 km; the location is rounded to about 1 km."><input type="checkbox" data-sf="public" ${f.public ? 'checked' : ''} ${pl ? '' : 'disabled'}> Share live readings with people planning within 25 km</label> <span class="note" data-sfmsg></span></div>
+      <div class="note">Its readings appear on the Observatory tab only when the planner is set to within 25 km of this place. Moving the station (e.g. on a trip)? Select the new place on the Observatory tab, then press Set.</div></div>
+    <div class="row"><label title="Readings only (never the key). Shown on the Observatory tab to anyone planning within 25 km; the location is rounded to about 1 km."><input type="checkbox" data-sf="public" ${f.public ? 'checked' : ''} ${pl ? '' : 'disabled'}> Share live readings with people planning within 25 km</label> <span class="note" data-sfmsg></span></div>
     <div class="row" style="margin-top:6px"><label title="Off: the airport check corrects the wind forecast, and your anemometer is only shown. On: a fresh anemometer reading replaces the airport for the correction."><input type="checkbox" data-sf="useWind" ${f.useWind ? 'checked' : ''}> Use its anemometer to correct the wind forecast</label></div>
     <div class="row" style="margin-top:6px"><label title="Forecasts give wind at 10 m; a lower sensor reads less, so its readings are scaled up">Anemometer height <input data-sf="mast" class="num" type="number" min="0.5" max="10" step="0.5" style="width:60px" value="${esc(String(f.mast || 2))}"> m above ground</label></div>
     <details style="margin-top:6px"><summary>Firmware values (ID and key)</summary>
@@ -4234,7 +4238,7 @@ document.addEventListener('change', async (e) => {
   }
 });
 siteFeedRender(); loadSite();
-setInterval(() => { if (document.visibilityState === 'visible' && $('#app').dataset.tab === 'sky') loadSite(); else if (siteData) renderSite(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && $('#app').dataset.tab === 'observatory') loadSite(); else if (siteData) renderSite(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadSite(); });
 function renderTonight() {
   renderWish(); renderEvents();
@@ -5097,7 +5101,7 @@ function drawAltChart() {
   $('#altSum').innerHTML = `Highest ${peak.toFixed(0)}° at ${String(lt.getUTCHours()).padStart(2, '0')}:${String(lt.getUTCMinutes()).padStart(2, '0')} · <b style="color:var(--text)">${(good / 3600e3).toFixed(1)} h</b> above ${minA}°${hz ? ' and clear of obstructions' : ''} in astronomical darkness${lost >= 1800e3 ? ` <span class="note">(${(lost / 3600e3).toFixed(1)} h lost behind trees/buildings)</span>` : ''}${dirTxt}`;
 }
 
-setInterval(() => { if (!document.hidden && ['tonight', 'sky'].includes($('#app').dataset.tab)) drawAltChart(); }, 60000);   // keep the "now" line moving
+setInterval(() => { if (!document.hidden && ['tonight', 'planner'].includes($('#app').dataset.tab)) drawAltChart(); }, 60000);   // keep the "now" line moving
 
 /* ---------- Weather & seeing (Open-Meteo) ---------- */
 const WX_HOURLY = ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'relative_humidity_2m', 'temperature_2m',
@@ -6598,7 +6602,7 @@ function exoHereHtml(ra0, dec0, R) {   // "What's in the frame?": stars with kno
   const list = exoNear(ra0, dec0, R); if (!list.length) return '';
   return `<div style="margin-top:8px"><b style="color:var(--text)">✦ Bonus: stars with exoplanets</b> <span class="note">(NASA Exoplanet Archive)</span></div><ul class="herelist">`
     + list.slice(0, 12).map((e) => `<li><b>${esc(e.host)}</b> <span class="note">${e.v != null ? `V ${e.v.toFixed(1)} · ` : ''}${(e.d * 60).toFixed(0)}′ from centre</span>
-      <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in the Exo tab">Exo ▸</button><br>`
+      <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in Tools → Exoplanet transits">Exo ▸</button><br>`
       + e.planets.map((p) => `<span class="note"><b>${esc(p.name)}</b>: ${exoInfo(p)}${p.tran ? ' · ' + exoWhen(p) : ''}</span>`).join('<br>') + '</li>').join('')
     + `</ul>${list.length > 12 ? `<div class="note">… and ${list.length - 12} more.</div>` : ''}`;
 }
@@ -6961,9 +6965,11 @@ $('#camScrews').addEventListener('change', (e) => {
 });
 
 /* ---------- Tabs ---------- */
-const TABS = ['frame', 'tonight', 'exo', 'sky', 'gallery', 'tools', 'gear'];
+const TABS = ['tonight', 'planner', 'projects', 'observatory', 'tools'];
+const TAB_ALIAS = { frame: 'planner', sky: 'observatory', gallery: 'projects', gear: 'observatory', exo: 'tools' };   // the old 7-tab names
 function setTab(name, quiet) {
-  if (!TABS.includes(name)) name = 'frame';
+  name = TAB_ALIAS[name] || name;
+  if (!TABS.includes(name)) name = 'tonight';
   const app = $('#app'), was = app.dataset.tab;
   app.dataset.tab = name;
   for (const b of document.querySelectorAll('#tabs [data-go]')) b.setAttribute('aria-selected', b.dataset.go === name ? 'true' : 'false');
@@ -6973,11 +6979,22 @@ function setTab(name, quiet) {
     setTimeout(() => window.dispatchEvent(new Event('resize')), 50);   // map size changes with the layout
     if (!quiet) track('tab/' + name);
   }
-  if (name === 'sky' || name === 'tonight') setTimeout(drawAltChart, 60);
+  if (name === 'planner' || name === 'tonight') setTimeout(drawAltChart, 60);
+  if (name === 'tools' && typeof exoLoad === 'function') setTimeout(() => { try { if (exoState === 'idle') exoLoad(); else { renderExo(); exoFind(); } } catch {} }, 0);
   if (name === 'tonight') setTimeout(() => { try { renderAi(); } catch {} }, 0);   // rig or filter changes made on Frame
 }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) setTab(b.dataset.go); });
-setTab((() => { try { return localStorage.getItem('mrp.tab'); } catch { return null; } })() || 'frame', true);
+setTab((() => { try { return localStorage.getItem('mrp.tab'); } catch { return null; } })() || 'tonight', true);
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-jump]'); if (!a) return; e.preventDefault();
+  if (a.dataset.tabjump) setTab(a.dataset.tabjump);
+  setTimeout(() => document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+});
+document.querySelector('.ctas')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cta]'); if (!b) return;
+  setTab(b.dataset.cta); track('cta/' + b.dataset.cta);
+  if (b.dataset.cta === 'planner') setTimeout(() => $('#q')?.focus(), 80);
+});
 
 /* ---------- Wire up ---------- */
 $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); search($('#q').value); });
@@ -7229,7 +7246,7 @@ if (/github\.io$|^(www\.)?fovplanner\.com$|^www\.lightframeastro\.app$/i.test(lo
 if (window.__mrpMoved) {
   const mv = window.__mrpMoved, b = $('#movedBanner');
   b.querySelector('div').innerHTML = `Your setup from <b>${esc(mv.from.replace(/^https?:\/\//, ''))}</b> ${mv.fresh ? 'has been moved here' : mv.merged ? 'has been added to the one already here' : 'matches the one already here'}. Lightframe now lives at <b>${esc(location.host)}</b>: update your bookmark${window.navigator.standalone || matchMedia('(display-mode: standalone)').matches ? '' : ' (and if you installed the app, add it to your home screen again from here)'}.`
-    + (mv.n ? ` ${mv.n} private image${mv.n > 1 ? 's are' : ' is'} still stored at the old address: <a href="${esc(mv.from)}?stay">open it</a> to download a backup with images, then use <i>Import backup</i> here (Gear tab).` : '');
+    + (mv.n ? ` ${mv.n} private image${mv.n > 1 ? 's are' : ' is'} still stored at the old address: <a href="${esc(mv.from)}?stay">open it</a> to download a backup with images, then use <i>Import backup</i> here (Observatory tab).` : '');
   b.hidden = false; $('#movedClose').addEventListener('click', () => { b.hidden = true; });
   track('moved-auto');
 }
@@ -7341,7 +7358,7 @@ function renderSync(prefillName) {
         Private images stay on each device (use Export with images for those).</div>`;
     syncMsg(''); return;
   }
-  box.innerHTML = `Synced as <b>${esc(c.name)}</b>. On another device: Gear → Sync, enter <b>${esc(c.name)}</b> and your PIN.
+  box.innerHTML = `Synced as <b>${esc(c.name)}</b>. On another device: Observatory → Sync, enter <b>${esc(c.name)}</b> and your PIN.
     <div class="row"><button type="button" class="icon ghost" id="syncNowBtn">Sync now</button>
       <button type="button" class="icon ghost" id="syncOff">Turn off on this device</button></div>`;
   syncMsg(syncReady ? 'up to date' : 'checking…');
@@ -7594,7 +7611,7 @@ $('#satPlay')?.addEventListener('click', () => {
   satAnim = setInterval(() => { satShow(frames[k]); k = (k + 1) % frames.length; }, 900);
 });
 try { const v = JSON.parse(localStorage.getItem('mrp.sat') || 'null'); if (v) { $('#satLayer').value = v.l; $('#satSpan').value = v.s; } if (localStorage.getItem('mrp.satOpen') === '1') $('#satDet').open = true; } catch {}
-setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $('#app').dataset.tab === 'sky') satRender(); }, 5 * 60e3);
+setInterval(() => { if (!satAnim && document.visibilityState === 'visible' && $('#app').dataset.tab === 'observatory') satRender(); }, 5 * 60e3);
 /* ---------- Installable app: service worker + "install" hint ---------- */
 {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -7676,7 +7693,7 @@ function exoBonusHtml(list, from, link = true) {   // the "bonus" line used on t
   const more = list.length > 1 ? ` <span class="note">+ ${list.length - 1} more star${list.length > 2 ? 's' : ''} with planets in the frame</span>` : '';
   const when = exoWhen(p);
   return `<div class="exobonus"><span class="tag exo">✦ bonus</span> Exoplanet nearby: <b>${exoPlanetsTxt(e)}</b> around ${esc(e.host)}${e.v != null ? ` (V ${e.v.toFixed(1)})` : ''}, ${dist}.
-    <span class="note">${exoInfo(p)}${when ? ' · ' + when : ''}</span>${more}${link ? ` <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in the Exo tab">Exo ▸</button>` : ''}</div>`;
+    <span class="note">${exoInfo(p)}${when ? ' · ' + when : ''}</span>${more}${link ? ` <button type="button" class="icon ghost" data-exoq="${esc(e.host)}" title="Open it in Tools → Exoplanet transits">Exo ▸</button>` : ''}</div>`;
 }
 function exoMapUpdate() {
   if (!aladin) return;
@@ -7865,8 +7882,7 @@ document.addEventListener('click', (e) => {
 });
 for (const id of ['#exoNights', '#exoMag', '#exoDepth', '#exoFull']) $(id)?.addEventListener('change', renderExo);
 $('#exoQ')?.addEventListener('input', () => { clearTimeout(exoFind.t); exoFind.t = setTimeout(exoFind, 200); });
-document.querySelector('#tabs [data-go=exo]')?.addEventListener('click', () => { if (exoState === 'idle') exoLoad(); else { renderExo(); exoFind(); } });
-if ($('#app').dataset.tab === 'exo') exoLoad();
+if ($('#app').dataset.tab === 'tools') exoLoad();
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
