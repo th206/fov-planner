@@ -43,7 +43,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   html.celestial h1 { font-size: 19px; background: linear-gradient(90deg, #a8f0ff, #9cf5c4); -webkit-background-clip: text; background-clip: text; color: transparent; }
   html.celestial h1 .h1sub { -webkit-text-fill-color: var(--muted); }
   html.celestial h2 { letter-spacing: .12em; }
-  html.celestial #tabs button { font-size: 10.5px; letter-spacing: 0; padding-left: 2px; padding-right: 2px; }
   @media (max-width: 600px) { html.celestial #tabs button { font-size: 9.5px; } }
   html.celestial .card { box-shadow: 0 0 0 1px rgba(127, 227, 255, .05), 0 6px 24px rgba(0, 0, 0, .35); background: linear-gradient(180deg, #0d1426, #0a101e); }
   html.celestial button.primary { background: linear-gradient(90deg, #7fe3ff, #8df5b0); border-color: transparent; color: #04101a; }
@@ -399,7 +398,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   #tabs { display: flex; gap: 4px; position: sticky; top: -14px; z-index: 6; background: var(--bg); padding: 6px 0; margin: -4px 0 -2px; }
   #tabs button { flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
     background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-  @media (min-width: 861px) { #tabs { gap: 3px; } #tabs button { gap: 3px; padding: 7px 2px; } #tabs button .ti { font-size: 11px; } }
+  /* desktop: seven tabs in a 380 px panel, so the icon sits above the label (as on phones) and every name fits */
+  @media (min-width: 861px) { #tabs { gap: 3px; } #tabs button { flex-direction: column; gap: 2px; padding: 5px 1px 6px; font-size: 11px; line-height: 1.15; }
+    #tabs button .ti { font-size: 15px; line-height: 1; }
+    html.celestial #tabs button { font-size: 9.5px; letter-spacing: 0; } }
   #tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--panel-2); font-weight: 600; }
   /* each tab has its own colour: the icon always, and the whole tab when selected, so they are easy to tell apart */
   #tabs button[data-go="frame"] { --tc: #6ea8ff; } #tabs button[data-go="tonight"] { --tc: #ffd24f; } #tabs button[data-go="exo"] { --tc: #ffa54a; }
@@ -538,7 +540,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-21b</p>
+        <p class="note" id="appVersion">Version 2026-12-21c</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
