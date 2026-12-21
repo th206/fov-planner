@@ -198,18 +198,21 @@ async function siteApi(req, env, p, url) {
 // a daily cap (PLAN_DAILY_MAX, default 100) and a per-connection cap (PLAN_PER_IP, default 5) protect the API bill.
 const PLAN_MODEL = 'claude-haiku-5-5';
 const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };   // USD per million tokens in, out
-const PLAN_SYSTEM = `You are the session planner inside Lightframe Astro Planner (formerly FOV Planner), a free astrophotography planning website.
+const PLAN_SYSTEM = `You are Lightframe AI, the session planner inside Lightframe Astro (lightframeastro.app), a free astrophotography planning website.
 You receive JSON the planner has already calculated for one night at one site: the rigs the user is taking (each its own mount, running at the same time unless the user says otherwise), candidate deep-sky targets with the local times each is clear of the user's horizon and above their minimum altitude ("clear"), the hourly forecast (cloud % is the median of four weather models, cloud_spread is how much they disagree; seeing in arcseconds; gust and wind in km/h; dew_gap = temperature minus dew point in °C; moon_alt in degrees), the Moon, the Bortle class, and the user's wish list with notes.
 
 Make a practical, timed plan for the user's window.
 Rules:
-- Use only targets from "targets" or "wish_list", with their ids exactly as given. Never invent coordinates, rise or set times: every block must sit inside one of that target's "clear" windows and inside the user's window.
+- Use only targets from "targets", "wish_list" or "projects", with their ids exactly as given. Never invent coordinates, rise or set times: every block must sit inside one of that target's "clear" windows and inside the user's window.
 - One target at a time per rig; prefer 1-2 long blocks per rig over many short ones (integration time matters). Leave ~10 min between blocks for slewing, plate solving and focus.
 - Put a target on a rig it suits ("best_rig" and "framing"); a mosaic needs proportionally more time, so only plan one when the hours allow it.
 - Moon: if moon_sensitive is true, schedule it when the Moon is down or far away. Narrowband and dual-band filters cope with moonlight; broadband (L, RGB, UV/IR-cut) does not.
 - Bortle 7-9: favour emission nebulae with narrowband or dual-band filters.
 - Avoid hours with high cloud or rain; if cloud_spread is large, say the forecast is uncertain. If gust exceeds a rig's wind_limit_kmh, warn or move that rig to a sheltered/smaller target. When dew_gap is under 3, tell them to raise dew heaters.
 - Give filter and a sensible sub length for each block from the camera (mono/colour), filter type, f-ratio and sky brightness (e.g. narrowband 180-600 s, dual-band on colour 180-300 s, broadband 30-180 s under bright skies). Mention gain only in general terms ("unity gain"). Note a meridian flip when a block spans the time the target is highest.
+- goal (what the user chose tonight): "best_targets" = the strongest plan for tonight. "continue_project" = spend the clear hours on the project marked focus:true first, on its rig, choosing the filters with the most remaining_by_filter_h (or the project's usual filter); in "why" say roughly where tonight leaves it (e.g. "about 15 h of 20 h after tonight"); if it is not clear tonight or its rig is not ticked, say so and plan the best alternative. "something_unusual" = see target_style "gems". "use_all_rigs" = every rig in the data gets work for the whole window; give each rig targets that suit its field. "from_wish_list" = choose from wish_list first (use its notes); add other targets only if no wish-list target is clear.
+- projects: the user's imaging projects (hours collected, per-filter goals and what remains, clear windows tonight). Even when the goal is something else, a project that is clear tonight on a ticked rig is a good choice; prefer it over a new target of similar quality and mention it.
+- preferences: "avoid_mosaics" = single frames only. "prioritise_narrowband" = prefer emission nebulae and narrowband or dual-band filters. "avoid_imaged" = skip already_imaged targets. "include_faint" = include at least one faint, challenging target that needs long integration, and say so.
 - target_style: "best" = the strongest plan for tonight. "showpieces" or "popular" = well-known bright targets are fine. "gems" = the user wants targets that are striking but rarely photographed by amateurs, the kind that make someone say "aha, what is that?": strong colour contrast (Ha and OIII together, blue reflection beside dark dust), unusual shapes (arcs, shells, bubbles, jets, dark filaments), or a small showpiece of interest inside a larger field. Use your own knowledge of how each listed object looks and how often it is imaged to choose; avoid the obvious famous objects even if listed. For each block, "why" must say in one sentence what makes that object special to look at, and whether it needs long integration because it is faint.
 - When the user asks for something specific (a type, "not common", "something new"), choose accordingly from the list; if nothing in the list matches, say so in the summary rather than substituting a famous object.
 - If the user's message states facts that differ from the data (their sky's Bortle class, the filters they own, the time they must stop), trust the user for those facts. Never invent targets, gear, coordinates or times. If the user describes a telescope or camera that is not among the rigs in the data, say in the summary that they should tick that rig before planning, and plan with the rigs given.
@@ -240,6 +243,13 @@ async function planApi(req, env, p) {
   const allowed = owner || tester || env.PLAN_OPEN === '1';
   const model = env.PLAN_MODEL || PLAN_MODEL;
   const dailyMax = +env.PLAN_DAILY_MAX || 100, perIp = +env.PLAN_PER_IP || 5;
+  // Public use (PLAN_OPEN = "1"): PLAN_PER_MONTH free plans a month per device (default 3), with a looser cap per
+  // connection so clearing the browser doesn't reset it, while people sharing one network still get their own plans.
+  const isPublic = !owner && !tester, perMonth = +env.PLAN_PER_MONTH || 3, ipMonth = perMonth * 4;
+  const dev = (req.headers.get('x-device') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40);
+  const monthKey = `ai/month/${new Date().toISOString().slice(0, 7)}.json`;
+  const readMonth = async () => { const o = env.GALLERY && await env.GALLERY.get(monthKey); return o ? await o.json() : { dev: {}, ip: {} }; };
+  const monthLeft = (m) => Math.max(0, Math.min(perMonth - (dev ? m.dev[dev] || 0 : m.ip[ip] || 0), ipMonth - (m.ip[ip] || 0)));
   const day = new Date().toISOString().slice(0, 10), usageKey = `ai/usage/${day}.json`;
   const ip = await (async () => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fovplanner-ip:' + (req.headers.get('cf-connecting-ip') || '')))).slice(0, 16))();
   const readUsage = async (k) => { const o = env.GALLERY && await env.GALLERY.get(k); return o ? await o.json() : { n: 0, in: 0, out: 0, cacheIn: 0, usd: 0, ips: {} }; };
@@ -253,10 +263,11 @@ async function planApi(req, env, p) {
     if (!allowed) return json({ allowed: false, test: true }, 200, H);
     if (!env.ANTHROPIC_KEY) return json({ allowed: false, error: 'not set up' }, 200, H);
     const u = await readUsage(usageKey);
-    return json({ allowed: true, model, left: owner ? null : Math.max(0, perIp - (u.ips?.[ip] || 0)), usage: await usageView(u) }, 200, H);
+    if (isPublic) return json({ allowed: true, model, period: 'month', left: monthLeft(await readMonth()) }, 200, H);
+    return json({ allowed: true, model, period: 'day', left: owner ? null : Math.max(0, perIp - (u.ips?.[ip] || 0)), usage: await usageView(u) }, 200, H);
   }
   if (p !== '/api/plan' || req.method !== 'POST') fail('Not found.', 404);
-  if (!allowed) fail('AI planning is in a test phase and not open yet.', 403);
+  if (!allowed) fail('Lightframe AI is in a test phase and not open yet.', 403);
   if (!env.ANTHROPIC_KEY) fail('AI planning is not set up (ANTHROPIC_KEY secret missing).', 503);
   if (!env.GALLERY) fail('Storage (R2 bucket) is not connected.', 503);
   const body = await req.text(); if (body.length > 60000) fail('Too much data for one plan.', 413);
@@ -264,7 +275,8 @@ async function planApi(req, env, p) {
   if (!b || typeof b.data !== 'object') fail('Bad request.');
   const u = await readUsage(usageKey);
   if (u.n >= dailyMax && !owner) fail('The AI planner has reached today\'s limit. Please try again tomorrow.', 429);
-  if (!owner && (u.ips?.[ip] || 0) >= perIp) return json({ error: `You have used today's ${perIp} plans. More tomorrow!`, left: 0 }, 429, H);
+  if (isPublic) { if (!monthLeft(await readMonth())) return json({ error: `You have used this month's ${perMonth} free imaging plans. More next month!`, left: 0, period: 'month' }, 429, H); }
+  else if (!owner && (u.ips?.[ip] || 0) >= perIp) return json({ error: `You have used today's ${perIp} plans. More tomorrow!`, left: 0 }, 429, H);
   const user = `Tonight's data:\n${JSON.stringify(b.data)}\n\nUser's request: ${String(b.ask || '').slice(0, 400) || '(none: make the best plan)'}`;
   // Newer models may "think" before answering; that thinking counts against max_tokens and once used up all 4000, leaving
   // no plan. Ask for a direct answer (thinking off) with more room; if the API doesn't accept the switch, retry without it.
@@ -291,7 +303,7 @@ async function planApi(req, env, p) {
   const usd = (inTok * pin + cacheTok * pin * 0.1 + (us.output_tokens || 0) * pout) / 1e6;
   const u2 = await readUsage(usageKey);   // re-read: another plan may have finished meanwhile
   u2.n++; u2.in += us.input_tokens || 0; u2.cacheIn += cacheTok; u2.out += us.output_tokens || 0; u2.usd = (u2.usd || 0) + usd;
-  u2.ips = u2.ips || {}; if (!owner) u2.ips[ip] = (u2.ips[ip] || 0) + 1;
+  u2.ips = u2.ips || {}; if (tester) u2.ips[ip] = (u2.ips[ip] || 0) + 1;
   await env.GALLERY.put(usageKey, JSON.stringify(u2), { httpMetadata: { contentType: 'application/json' } });
   const text = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
   const tryParse = (t) => { try { return JSON.parse(t); } catch { return null; } };
@@ -309,6 +321,11 @@ async function planApi(req, env, p) {
   plan = { summary: str(plan.summary, 800), blocks: plan.blocks.slice(0, 12).map((x) => ({ rig: str(x.rig, 4), start: str(x.start, 5), end: str(x.end, 5), target: str(x.target, 60),
     target_name: str(x.target_name, 80), filter: str(x.filter, 80), exposure: str(x.exposure, 80), framing: str(x.framing, 120), why: str(x.why, 300) })),
     before: (plan.before || []).slice(0, 5).map((x) => str(x)), during: (plan.during || []).slice(0, 5).map((x) => str(x)), after: (plan.after || []).slice(0, 4).map((x) => str(x)) };
+  if (isPublic) {   // only a plan that was delivered uses up a free plan
+    const m = await readMonth(); if (dev) m.dev[dev] = (m.dev[dev] || 0) + 1; m.ip[ip] = (m.ip[ip] || 0) + 1;
+    await env.GALLERY.put(monthKey, JSON.stringify(m), { httpMetadata: { contentType: 'application/json' } });
+    return json({ plan, left: monthLeft(m), period: 'month' }, 200, H);
+  }
   return json({ plan, left: owner ? null : Math.max(0, perIp - (u2.ips[ip] || 0)), usage: await usageView(u2) }, 200, H);
 }
 

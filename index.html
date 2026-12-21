@@ -154,6 +154,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .wishrow.loaded .wmain b { color: var(--accent); }
   .wishrow button { flex: none; }
   .wnote { margin-top: 3px; font-size: 12px; color: var(--text); opacity: .85; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .aihead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: -2px 0 4px; font-size: 14px; }
+  .aiquota { font-size: 12px; color: #c9b8ff; }
+  .aisec { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; }
+  .aigoal { display: grid; gap: 4px; font-size: 13px; }
+  .aigoal label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .aigoal select { max-width: 200px; font-size: 12.5px; }
+  .aigo { background: linear-gradient(90deg, #8f6bff, #4fb3ff); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+  .aigo:disabled { opacity: .55; cursor: wait; }
   .airigs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: 12.5px; }
   .airigs label { display: inline-flex; align-items: center; gap: 5px; }
   #aiOut .aisum { margin: 8px 0 6px; }
@@ -561,7 +569,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-22b</p>
+        <p class="note" id="appVersion">Version 2026-12-23</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -645,30 +653,46 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </section>
 
     <section data-tab="tonight" class="card" id="aiCard">
-      <h2>✦ Plan my night <span class="tag warn" style="text-transform:none;letter-spacing:0">AI · test phase</span></h2>
-      <div id="aiIntro" class="note">An AI assistant turns tonight's forecast, your rigs and the targets that suit them into a timed plan: which target on which rig, when, with filters and sub lengths.</div>
+      <h2>✦ Lightframe AI <span class="tag warn" id="aiPhase" style="text-transform:none;letter-spacing:0" hidden>test phase</span></h2>
+      <div class="aihead"><b>Plan my night</b><span id="aiQuota" class="aiquota"></span></div>
+      <div id="aiIntro" class="note">Your imaging assistant turns tonight's forecast, your telescopes, your projects and the targets that suit them into a timed plan: which target on which rig, when, with filters and sub lengths.</div>
       <div id="aiLocked" class="note" hidden>
-        <p style="margin:6px 0">AI planning is being tested right now. It will open to everyone, free, soon.</p>
+        <p style="margin:6px 0">Lightframe AI is being tested right now. It will open to everyone soon, with free plans every month.</p>
         <details><summary>Have a tester code?</summary>
           <div class="row" style="margin-top:6px"><input id="aiCodeIn" type="text" autocomplete="off" spellcheck="false" placeholder="tester code" style="flex:1;min-width:0"><button type="button" class="icon" id="aiCodeBtn">Use</button></div>
         </details>
       </div>
       <div id="aiForm" hidden>
-        <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">
+        <div class="aisec">What would you like to do tonight?</div>
+        <div class="aigoal" id="aiGoal">
+          <label><input type="radio" name="aigoal" value="best" checked> Find the best targets tonight</label>
+          <label id="aiGoalProj"><input type="radio" name="aigoal" value="project"> Continue an existing project <select id="aiProj"></select></label>
+          <label><input type="radio" name="aigoal" value="unusual"> Find something unusual</label>
+          <label><input type="radio" name="aigoal" value="all"> Use all my telescopes</label>
+          <label><input type="radio" name="aigoal" value="wish"> Choose from my wish list</label>
+        </div>
+        <div class="aisec">Available time</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px">
           <label class="note">From <input id="aiFrom" type="time" autocomplete="off"></label>
           <label class="note">to <input id="aiTo" type="time" autocomplete="off"></label>
         </div>
-        <label class="note" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px">Rig <select id="aiRigSel" style="flex:1;min-width:0"></select></label>
-        <div id="aiRigs" class="airigs" hidden></div>
-        <div class="note" style="font-size:11.5px;margin:-2px 0 6px">Pick the rig you are setting up tonight. The filter set on the rig (Planner → open the rig → Filter) tells the AI whether it can shoot narrowband; candidates use the type, altitude and fill filters under Tonight's targets.</div>
-        <label class="note" style="display:flex;align-items:center;gap:6px;margin:2px 0 6px">Targets
-          <select id="aiStyle" style="flex:1;min-width:0"><option value="best">Best for tonight</option><option value="gems">Hidden gems: striking, rarely photographed</option><option value="popular">Showpieces</option></select></label>
-        <textarea id="aiAsk" class="wishnote" rows="2" maxlength="400" placeholder="Anything else? e.g. “something I haven't shot before”, “I have an L-eNhance”, “must pack up by 2”"></textarea>
-        <div class="row" style="margin-top:6px"><button type="button" class="icon" id="aiGo">✦ Plan my night</button> <span id="aiMsg" class="note"></span></div>
+        <div class="aisec">Equipment</div>
+        <div id="aiRigs" class="airigs"></div>
+        <div class="note" style="font-size:11.5px;margin:-2px 0 4px">Each ticked rig is its own mount, imaging at the same time. The filter set on a rig (Planner → open the rig → Filter) tells the AI whether it can shoot narrowband.</div>
+        <div class="aisec">Preferences</div>
+        <div class="airigs" id="aiPrefs">
+          <label><input type="checkbox" value="avoid_mosaics"> Avoid mosaics</label>
+          <label><input type="checkbox" value="prioritise_narrowband"> Prioritise narrowband</label>
+          <label><input type="checkbox" value="avoid_imaged"> Avoid targets I've imaged</label>
+          <label><input type="checkbox" value="include_faint"> Include challenging faint targets</label>
+        </div>
+        <div class="aisec">Additional instructions</div>
+        <textarea id="aiAsk" class="wishnote" rows="2" maxlength="400" placeholder="e.g. “I need to pack up by 1 am”, “I have an L-eNhance”, “the south-west is blocked by trees”"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="aigo" id="aiGo">✦ Generate imaging plan</button> <span id="aiMsg" class="note"></span></div>
       </div>
       <div id="aiOut"></div>
       <div id="aiUsage" class="note" style="margin-top:6px"></div>
-      <details class="info"><summary>ⓘ How this works</summary><div class="wxnote">The planner sends the AI only what it has already worked out for this night: your chosen rigs (field, image scale, filter, wind limit), the best targets for them with the hours each one is clear of your horizon, the hour-by-hour forecast, the Moon, your sky's Bortle class and your wish list with its notes. Your site is rounded to about 10 km. The AI (Claude, by Anthropic) arranges these into a plan; check times against the Visibility chart before you rely on them. Nothing is kept after the answer is sent back.</div></details>
+      <details class="info"><summary>ⓘ How this works</summary><div class="wxnote">Lightframe AI sends only what the planner has already worked out for this night: the rigs you ticked (field, image scale, filter, wind limit), the best targets for them with the hours each one is clear of your horizon, the hour-by-hour forecast, the Moon, your sky's Bortle class, your wish list with its notes, and your imaging projects (hours collected and still needed per filter). Your site is rounded to about 10 km. The AI (Claude, by Anthropic) arranges these into a plan; check times against the Visibility chart before you rely on them. Nothing is kept after the answer is sent back.</div></details>
     </section>
 
     <section data-tab="tonight planner" class="card">
@@ -7436,12 +7460,13 @@ if (syncOk) {
   else setTimeout(() => syncCheck(true), 400);
 } else { syncReady = true; renderSync(); }
 
-/* ---------- ✦ Plan my night (AI, test phase) ----------
+/* ---------- ✦ Lightframe AI · Plan my night ----------
    The planner sends what it has already worked out (rigs, tonight's best targets with their clear windows, the hourly
    forecast, Moon, Bortle, wish list) to /api/plan; the Worker asks Claude to arrange it into a timed plan. */
 const AI_KEY = 'mrp.aicode', AI_PLAN = 'mrp.aiplan';
 const aiCode = () => { try { return localStorage.getItem(AI_KEY) || ''; } catch { return ''; } };
-const aiHeaders = () => { const h = { 'content-type': 'application/json' }; if (galKey()) h['x-upload-key'] = galKey(); if (aiCode()) h['x-plan-code'] = aiCode(); return h; };
+const aiDevice = () => { try { let d = localStorage.getItem('mrp.dev'); if (!d) { d = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('mrp.dev', d); } return d; } catch { return ''; } };
+const aiHeaders = () => { const h = { 'content-type': 'application/json', 'x-device': aiDevice() }; if (galKey()) h['x-upload-key'] = galKey(); if (aiCode()) h['x-plan-code'] = aiCode(); return h; };
 var aiStatus = null, aiBusy = false, aiRigIds = {};
 async function aiCheck() {
   try { const r = await fetch('/api/plan/status', { headers: aiHeaders(), cache: 'no-store' }); aiStatus = r.ok ? await r.json() : { allowed: false }; }
@@ -7456,31 +7481,62 @@ function aiParseTime(v, ref) {   // "HH:MM" local → ms in this night (evening 
   if (ms < t0 - 3600e3) ms += 86400e3;
   return ms;
 }
+const AI_FORM = 'mrp.aiform';
+const aiForm = () => { try { return JSON.parse(localStorage.getItem(AI_FORM) || '{}') || {}; } catch { return {}; } };
+function aiSaveForm() {
+  const f = { goal: document.querySelector('[name=aigoal]:checked')?.value || 'best', proj: $('#aiProj').value,
+    rigs: [...document.querySelectorAll('#aiRigs input:checked')].map((i) => i.value), prefs: [...document.querySelectorAll('#aiPrefs input:checked')].map((i) => i.value) };
+  try { localStorage.setItem(AI_FORM, JSON.stringify(f)); } catch {}
+}
+function aiQuotaText() {
+  const s = aiStatus; if (!s?.allowed || s.left == null) return '';
+  const n = s.left, per = s.period === 'month' ? 'this month' : 'today';
+  return s.period === 'month' ? `${n} free imaging plan${n === 1 ? '' : 's'} remaining ${per}` : `${n} plan${n === 1 ? '' : 's'} left ${per}`;
+}
 function renderAi() {
   const card = $('#aiCard'); if (!card) return;
   const ok = !!aiStatus?.allowed;
   $('#aiLocked').hidden = ok || !aiStatus; $('#aiForm').hidden = !ok;
   if (aiStatus?.offline) { $('#aiLocked').hidden = false; }
+  $('#aiPhase').hidden = !aiStatus || (ok && aiStatus.period === 'month');
   if (ok) {
-    const T = nightTimes();
+    const T = nightTimes(), F = aiForm();
     if (!$('#aiFrom').value && T.darkA) $('#aiFrom').value = aiLocalTime(T.darkA);
     if (!$('#aiTo').value && T.darkB) $('#aiTo').value = aiLocalTime(T.darkB);
-    const rigs = state.rigs.filter((r) => rigGeom(r)), sel = $('#aiRigSel');
-    let want = sel.value; if (!want) { try { want = localStorage.getItem('mrp.airig') || ''; } catch {} }
-    if (want !== 'multi' && !rigs.some((r) => r.id === want)) want = (rigs.find((r) => r.on) || rigs[0])?.id || '';
-    sel.innerHTML = rigs.map((r) => { const g = rigGeom(r), f = filterById(r.filter);
-      return `<option value="${esc(r.id)}">${esc(g.s.name)} + ${esc(g.c.name)}${f ? ` · ${esc(f.name)}` : ' · no filter set'}</option>`; }).join('')
-      + (rigs.length > 1 ? '<option value="multi">Several rigs at once…</option>' : '');
-    sel.value = want;
-    const prev = new Set([...card.querySelectorAll('#aiRigs input:checked')].map((i) => i.value));
-    $('#aiRigs').hidden = want !== 'multi';
-    $('#aiRigs').innerHTML = rigs.map((r) => { const g = rigGeom(r), on = prev.size ? prev.has(r.id) : r.on;
-      return `<label><input type="checkbox" value="${esc(r.id)}" ${on ? 'checked' : ''}><span class="rigdot" style="--c:${r.color}"></span>${esc(g.s.name)} + ${esc(g.c.name)}</label>`; }).join('');
+    const rigs = state.rigs.filter((r) => rigGeom(r));
+    const shown = [...card.querySelectorAll('#aiRigs input')];
+    const prev = shown.length ? new Set(shown.filter((i) => i.checked).map((i) => i.value)) : F.rigs ? new Set(F.rigs) : null;
+    let any = rigs.some((r) => prev?.has(r.id));
+    $('#aiRigs').innerHTML = rigs.map((r) => { const g = rigGeom(r), fl = filterById(r.filter), on = any ? prev.has(r.id) : r.on;
+      return `<label><input type="checkbox" value="${esc(r.id)}" ${on ? 'checked' : ''}><span class="rigdot" style="--c:${r.color}"></span>${esc(g.s.name)} + ${esc(g.c.name)}<span class="note">${fl ? ' · ' + esc(fl.name) : ''}</span></label>`; }).join('')
+      || '<span class="note">Add a telescope and camera on the Planner tab first.</span>';
+    if (!card.dataset.init) {   // restore goal and preferences once
+      card.dataset.init = '1';
+      const g = card.querySelector(`[name=aigoal][value="${F.goal || 'best'}"]`); if (g) g.checked = true;
+      for (const i of card.querySelectorAll('#aiPrefs input')) i.checked = (F.prefs || []).includes(i.value);
+    }
+    const ps = (state.projects || []), sel = $('#aiProj'), want = sel.value || F.proj;
+    sel.innerHTML = ps.map((p) => { const { tot } = projTotals(p), G = projGoal(p); return `<option value="${p.id}">${esc(p.label)} · ${fmtHM(tot)}${G ? ' / ' + G + 'h' : ''}</option>`; }).join('');
+    if (ps.some((p) => p.id === want)) sel.value = want;
+    sel.hidden = !ps.length;
+    const pr = card.querySelector('[name=aigoal][value=project]'); pr.disabled = !ps.length;
+    $('#aiGoalProj').title = ps.length ? '' : 'Start a project on the Projects tab first';
+    if (!ps.length && pr.checked) card.querySelector('[name=aigoal][value=best]').checked = true;
+    $('#aiGoalProj').style.opacity = ps.length ? '' : '.5';
   }
+  $('#aiQuota').textContent = aiQuotaText();
   const u = aiStatus?.usage;
-  $('#aiUsage').innerHTML = u ? `Owner view · today ${u.today.n} plan${u.today.n === 1 ? '' : 's'} (limit ${u.dailyMax}) · this month ${u.month.n} · ≈ $${u.month.usd.toFixed(3)} · model ${esc(aiStatus.model || '')}`
-    : ok && aiStatus.left != null ? `${aiStatus.left} plan${aiStatus.left === 1 ? '' : 's'} left today on this connection` : '';
+  $('#aiUsage').innerHTML = u ? `Owner view · today ${u.today.n} plan${u.today.n === 1 ? '' : 's'} (limit ${u.dailyMax}) · this month ${u.month.n} · ≈ $${u.month.usd.toFixed(3)} · model ${esc(aiStatus.model || '')}` : '';
   if (!$('#aiOut').innerHTML) { try { const c = JSON.parse(localStorage.getItem(AI_PLAN) || 'null'); if (c && c.night === $('#night').value && c.siteKey === aiSiteKey()) aiShow(c.plan, c.rigMap, true); } catch {} }
+}
+function aiFocusProject(id) {   // from a project's "Plan next session"
+  const card = $('#aiCard'); if (!card) return;
+  const r = card.querySelector('[name=aigoal][value=project]'); if (r) { r.disabled = false; r.checked = true; }
+  renderAi(); if ([...$('#aiProj').options].some((o) => o.value === id)) $('#aiProj').value = id;
+  const p = state.projects.find((x) => x.id === id), box = [...card.querySelectorAll('#aiRigs input')];
+  if (p?.rig && box.some((i) => i.value === p.rig)) for (const i of box) i.checked = i.value === p.rig;
+  aiSaveForm();
+  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
 }
 const aiSiteKey = () => `${state.site.lat.toFixed(2)},${state.site.lon.toFixed(2)}`;
 function aiWindows(ra, dec, a, b, minAlt, hz) {   // clear-of-horizon stretches between a and b, 10-min steps
@@ -7501,31 +7557,47 @@ function aiBuild() {
   const T = nightTimes(), tz = state.site.tz, hz = siteHorizon(), minAlt = state.tn.minAlt || 30;
   const from = aiParseTime($('#aiFrom').value) ?? T.darkA, to = aiParseTime($('#aiTo').value) ?? T.darkB;
   if (!(from && to && to > from)) return { error: 'Pick a time window inside tonight.' };
-  const rs = $('#aiRigSel').value, ids = rs && rs !== 'multi' ? [rs] : [...document.querySelectorAll('#aiRigs input:checked')].map((i) => i.value);
+  const goal = document.querySelector('[name=aigoal]:checked')?.value || 'best';
+  const prefs = [...document.querySelectorAll('#aiPrefs input:checked')].map((i) => i.value), pref = (k) => prefs.includes(k);
+  const ids = [...document.querySelectorAll('#aiRigs input:checked')].map((i) => i.value);
   const rigs = state.rigs.filter((r) => ids.includes(r.id)).map((r) => ({ r, g: rigGeom(r) })).filter((x) => x.g);
-  if (!rigs.length) return { error: 'Pick a rig (or tick at least one).' };
+  if (!rigs.length) return { error: 'Tick at least one telescope under Equipment.' };
+  if (goal === 'all' && rigs.length < state.rigs.filter((r) => rigGeom(r)).length) return { error: '“Use all my telescopes” is chosen: tick all of them under Equipment (or pick another goal).' };
+  const focus = goal === 'project' ? state.projects.find((p) => p.id === $('#aiProj').value) : null;
+  if (goal === 'project' && !focus) return { error: 'Pick the project to continue.' };
   aiRigIds = {}; const letter = (i) => String.fromCharCode(65 + i);
   const rigOut = rigs.map(({ r, g }, i) => { aiRigIds[letter(i)] = r.id; const f = filterById(r.filter), kind = camKind(g.c);
     return { id: letter(i), name: `${g.s.name} + ${g.c.name}`, focal_mm: Math.round(g.fl), f_ratio: g.fr ? +g.fr.toFixed(1) : null, aperture_mm: g.s.ap || null,
       camera: g.c.name, sensor: kind === 'mono' ? 'mono' : 'colour', pixel_um: g.c.px, scale_arcsec_px: +g.scale.toFixed(2), field: `${(g.w * 60).toFixed(0)}' x ${(g.h * 60).toFixed(0)}'`,
       filter: f ? `${f.name} (${(FILTER_TYPES.find(([k]) => k === f.type) || [, f.type])[1]})` : 'none set', mosaic_now: r.cols * r.rows > 1 ? `${r.cols}x${r.rows}` : null, wind_limit_kmh: windLimit(g.s) }; });
   // targets: tonight's list for these rigs (current filters), best 25
-  const style = $('#aiStyle')?.value || 'best', keep = new Set(ids);
-  const all = computeTonight(ids).items;   // tonight's candidates for exactly the ticked rigs (Tonight's type, altitude and fill filters apply)
+  const style = goal === 'unusual' ? 'gems' : 'best';
+  let all = computeTonight(ids).items;   // tonight's candidates for exactly the ticked rigs (Tonight's type, altitude and fill filters apply)
+  if (pref('avoid_mosaics')) all = all.filter((it) => it.best.f.kind === 'fits');
+  if (pref('avoid_imaged')) all = all.filter((it) => !it.done);
+  if (pref('include_faint') && style !== 'gems') all = [...all].sort((a, b) => (b.score + (b.c.mag == null || b.c.mag > 10 ? 0.6 : 0)) - (a.score + (a.c.mag == null || a.c.mag > 10 ? 0.6 : 0)));
   let items;
   if (style === 'gems') {   // leave out the famous ones and what's already imaged; send a wider list so the AI can pick the unusual
     const gem = (it) => it.score - (it.c.name ? 1.2 : 0) + (/^(LDN|LBN|vdB|Abell|B |Barnard|Ced|Simeis|RCW|Gum|HB|VRO)/i.test(it.c.id) ? 0.4 : 0) + (/\b(Arp|HCG|Abell) \d/.test(it.c.id + ' ' + it.c.alt) ? 1 : 0);
     const groups = {};   // a mix of kinds (nebulae, galaxies, planetaries, remnants, dark nebulae…), best of each first
     for (const it of all.filter((x) => !x.done && !aiFamous(x.c)).sort((a, b) => gem(b) - gem(a))) (groups[TYPE_GROUP[it.c.t] || 'x'] ||= []).push(it);
     items = []; for (let k = 0; items.length < 45 && Object.values(groups).some((g) => g.length > k); k++) for (const g of Object.values(groups)) if (g[k] && items.length < 45) items.push(g[k]);
-  } else items = all.slice(0, style === 'popular' ? 20 : 25);
+  } else items = all.slice(0, goal === 'wish' || goal === 'project' ? 12 : pref('include_faint') ? 32 : 25);
   const letterOf = (rid) => Object.keys(aiRigIds).find((k) => aiRigIds[k] === rid);
   const targets = items.map((it) => { const { c, best } = it, w = aiWindows(c.ra, c.dec, from, to, minAlt, hz);
     return { id: c.id, name: c.name || c.alt.split(' · ')[0] || undefined, type: TYPE_NAMES[c.t] || c.t, size: c.maj === c.min ? `${c.maj}'` : `${c.maj}'x${c.min}'`, mag: c.mag ?? undefined,
       best_rig: letterOf(best.r.id), framing: best.f.kind === 'fits' ? `fits, ${Math.round(best.f.fill * 100)}% of frame` : `${best.f.nc}x${best.f.nr} mosaic`,
       clear: w.win, highest: `${w.peak}° at ${w.peakAt}`, usable_hours_tonight: +it.hours.toFixed(1), moon_sensitive: it.moonSensitive || undefined,
       closest_moon_deg: it.moonSep < 180 ? Math.round(it.moonSep) : undefined, needs_filter_swap: best.swap || undefined, already_imaged: it.done ? true : undefined }; });
-  const wish = (state.wish || []).slice(0, 15).map((w) => { const t = w.t || {}; if (!Number.isFinite(t.ra)) return null; const v = aiWindows(t.ra, t.dec, from, to, minAlt, hz);
+  const projects = (state.projects || []).slice().sort((a, b) => (b === focus) - (a === focus)).slice(0, 8).map((p) => {
+    const t = p.t || {}; if (!Number.isFinite(t.ra)) return null;
+    const { by, tot } = projTotals(p), G = projGoal(p), v = aiWindows(t.ra, t.dec, from, to, minAlt, hz), fg = p.fgoals || {};
+    const rem = {}; for (const f of Object.keys(fg)) if (+fg[f] > 0) rem[f] = +Math.max(0, fg[f] - (by[f] || 0) / 3600).toFixed(1);
+    const prig = letterOf(p.rig);
+    return { id: normId(t.mainId || t.name || p.label), name: p.label, focus: p === focus || undefined, rig: prig || `not ticked tonight (${(() => { const g = state.rigs.find((r) => r.id === p.rig); const gg = g && rigGeom(g); return gg ? gg.s.name + ' + ' + gg.c.name : 'unknown'; })()})`,
+      goal_h: G || undefined, collected_h: +(tot / 3600).toFixed(1), collected_by_filter_h: Object.fromEntries(Object.entries(by).map(([f, x]) => [f, +(x / 3600).toFixed(1)])),
+      remaining_by_filter_h: Object.keys(rem).length ? rem : undefined, sessions: p.sessions.length, clear: v.win, highest: `${v.peak}° at ${v.peakAt}` }; }).filter(Boolean);
+  const wish = (state.wish || []).slice(0, goal === 'wish' ? 25 : 15).map((w) => { const t = w.t || {}; if (!Number.isFinite(t.ra)) return null; const v = aiWindows(t.ra, t.dec, from, to, minAlt, hz);
     return { id: normId(t.mainId || t.name || w.label), note: w.note ? String(w.note).slice(0, 300) : undefined, clear: v.win, highest: `${v.peak}° at ${v.peakAt}` }; }).filter(Boolean);
   // hourly forecast for the window
   let hourly = [];
@@ -7540,23 +7612,24 @@ function aiBuild() {
   const mp = moonPhase((from + to) / 2);
   const hzTxt = hz ? HZ_DIRS.map((d, i) => `${d} ${Math.round(horizonAlt(i * 45, hz))}°`).join(', ') : 'flat (none set)';
   return { data: {
-    target_style: $('#aiStyle')?.value || 'best', night: $('#night').value, local_window: `${aiLocalTime(from)}-${aiLocalTime(to)}`, utc_offset: tz,
+    goal: { best: 'best_targets', project: 'continue_project', unusual: 'something_unusual', all: 'use_all_rigs', wish: 'from_wish_list' }[goal], preferences: prefs,
+    target_style: style, night: $('#night').value, local_window: `${aiLocalTime(from)}-${aiLocalTime(to)}`, utc_offset: tz,
     site: { lat: Math.round(state.site.lat * 10) / 10, lon: Math.round(state.site.lon * 10) / 10, bortle: state.sky?.bortle || null, horizon: hzTxt, min_altitude: minAlt },
     darkness: T.darkA && T.darkB ? `${aiLocalTime(T.darkA)}-${aiLocalTime(T.darkB)}` : 'none', sunset: T.set ? aiLocalTime(T.set) : null, sunrise: T.rise ? aiLocalTime(T.rise) : null,
     moon: { illumination_pct: Math.round(mp.illum * 100), moon_free_dark: T.moonless ? `${aiLocalTime(T.moonless[0])}-${aiLocalTime(T.moonless[1])}` : 'none' },
     verdict: ($('#goBoxT')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400),
-    seeing_setting_arcsec: state.seeing, rigs: rigOut, targets, wish_list: wish, hourly,
+    seeing_setting_arcsec: state.seeing, rigs: rigOut, targets, wish_list: wish, projects, hourly,
   }, ask: ($('#aiAsk').value || '').trim().slice(0, 400) };
 }
 async function aiRun() {
   if (aiBusy) return;
   const b = aiBuild(); if (b.error) { $('#aiMsg').textContent = b.error; return; }
-  if (!b.data.targets.length) { $('#aiMsg').textContent = 'No targets suit the ticked rigs tonight with your Tonight\'s targets filters (types, Min alt, Min fill, Max panels): widen them and try again.'; return; }
-  aiBusy = true; $('#aiGo').disabled = true; $('#aiMsg').textContent = 'Planning… (about 10–20 s)'; track('ai/plan');
+  if (!b.data.targets.length && !b.data.projects.some((p) => p.clear.length) && !b.data.wish_list.some((w) => w.clear.length)) { $('#aiMsg').textContent = 'No targets suit the ticked rigs tonight with your Tonight\'s targets filters (types, Min alt, Min fill, Max panels): widen them and try again.'; return; }
+  aiBusy = true; $('#aiGo').disabled = true; $('#aiMsg').textContent = 'Planning… (about 10–20 s)'; track('ai/plan-' + (document.querySelector('[name=aigoal]:checked')?.value || 'best')); aiSaveForm();
   try {
     const r = await fetch('/api/plan', { method: 'POST', headers: aiHeaders(), body: JSON.stringify(b) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { $('#aiMsg').textContent = j.error || `The assistant could not answer (${r.status}).`; if (j.left != null && aiStatus) aiStatus.left = j.left;
+    if (!r.ok) { $('#aiMsg').textContent = j.error || `The assistant could not answer (${r.status}).`; if (j.left != null && aiStatus) { aiStatus.left = j.left; $('#aiQuota').textContent = aiQuotaText(); }
       if (j.usage && aiStatus) { aiStatus.usage = j.usage; renderAi(); }
       if (j.debug) $('#aiOut').innerHTML = `<details open class="info"><summary>Owner details (only you see this)</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify(j.debug, null, 1))}</pre></details>`;
       return; }
@@ -7588,13 +7661,19 @@ function aiShow(p, rigMap, cached) {
   $('#aiOut').innerHTML = html;
 }
 $('#aiGo')?.addEventListener('click', aiRun);
-$('#aiRigSel')?.addEventListener('change', (e) => { try { localStorage.setItem('mrp.airig', e.target.value); } catch {} renderAi(); });
-{ const el = $('#aiStyle'); if (el) { try { el.value = localStorage.getItem('mrp.aistyle') || 'best'; } catch {} el.addEventListener('change', () => { try { localStorage.setItem('mrp.aistyle', el.value); } catch {} }); } }
+$('#aiCard')?.addEventListener('change', (e) => {
+  if (e.target.matches('[name=aigoal]') && e.target.value === 'all') for (const i of document.querySelectorAll('#aiRigs input')) i.checked = true;
+  if (e.target.matches('[name=aigoal]') && e.target.value === 'project') { const p = state.projects.find((x) => x.id === $('#aiProj').value); if (p?.rig) for (const i of document.querySelectorAll('#aiRigs input')) if (i.value === p.rig) i.checked = true; }
+  if (e.target.id === 'aiProj') { const r = document.querySelector('[name=aigoal][value=project]'); if (r) r.checked = true; }
+  if (e.target.closest('#aiGoal, #aiRigs, #aiPrefs')) aiSaveForm();
+});
 $('#aiCodeBtn')?.addEventListener('click', () => { const v = $('#aiCodeIn').value.trim(); try { v ? localStorage.setItem(AI_KEY, v) : localStorage.removeItem(AI_KEY); } catch {} aiCheck(); });
 $('#aiOut')?.addEventListener('click', (e) => {
   const b = e.target.closest('[data-aiload]'); if (!b) return;
   const id = b.dataset.aiload, k = (tnCache?.items || []).findIndex((it) => catKey(it.c.id) === catKey(id));
   if (k >= 0) { pickTonight(k); return; }
+  const pj = (state.projects || []).find((p) => catKey(normId(p.t?.mainId || p.t?.name || p.label)) === catKey(id));
+  if (pj) { setTarget({ ...pj.t }, pj.size ? { ...pj.size } : null, pj.label); setTab('planner'); return; }
   const wk = (state.wish || []).findIndex((w) => catKey(normId(w.t?.mainId || w.t?.name || w.label)) === catKey(id));
   if (wk >= 0) { wishLoad(state.wish[wk].key, true); return; }
   $('#q').value = id; $('#searchForm').requestSubmit();
@@ -7938,6 +8017,10 @@ function projMark() {
   const p = projOf(t); b.textContent = p ? '◉ Project' : '◎ Project'; b.classList.toggle('on', !!p);
   b.title = p ? 'Open this imaging project' : 'Track integration time for this target as an imaging project';
 }
+function projGoal(p) {   // per-filter goals, when set, add up to the total
+  const f = Object.values(p.fgoals || {}).reduce((a, x) => a + (+x > 0 ? +x : 0), 0);
+  return f > 0 ? +f.toFixed(1) : (+p.goal || 0);
+}
 function projTotals(p) {
   const by = {}; let tot = 0;
   for (const s of p.sessions) { const sec = s.n * s.exp; by[s.filter] = (by[s.filter] || 0) + sec; tot += sec; }
@@ -7993,47 +8076,49 @@ function renderProjects(openId) {
   const newBtn = canNew ? `<button type="button" class="icon" data-pact="new">＋ New project: ${esc(normId(t.mainId || t.name))}</button>` : '';
   if (!ps.length) { box.innerHTML = `<div class="note">No projects yet. Load a target (Planner tab) and press <b>◎ Project</b> on its card, or: </div><div style="margin-top:6px">${newBtn || '<span class="note">search for a target first.</span>'}</div>`; return; }
   box.innerHTML = (newBtn ? `<div style="margin-bottom:6px">${newBtn}</div>` : '') + ps.map((p) => {
-    const { by, tot } = projTotals(p), goal = (+p.goal || 0) * 3600, pct = goal ? Math.min(100, Math.round(tot / goal * 100)) : 0;
+    const { by, tot } = projTotals(p), goal = projGoal(p) * 3600, pct = goal ? Math.min(100, Math.round(tot / goal * 100)) : 0;
     const rig = state.rigs.find((r) => r.id === p.rig), g = rig && rigGeom(rig);
     const rigTxt = g ? `${esc(g.s.name)} · ${esc(g.c.name)}` : '<span class="note">no rig chosen</span>';
     const open = projOpen === p.id;
     const filters = [...new Set([...Object.keys(p.fgoals || {}).filter((f) => +p.fgoals[f] > 0), ...Object.keys(by)])];
     const head = `<div class="pt"><b>${esc(p.label)}</b> <span class="note">${esc(p.t.typeDesc || '')}</span>${goal && tot >= goal ? ' <span class="tag good">✓ goal reached</span>' : ''}</div>
       <div class="note">${rigTxt}</div>
-      <div style="margin-top:4px"><b style="color:var(--text)">${fmtHM(tot)}</b> <span class="note">/ ${p.goal || '?'}h collected</span></div>
+      <div style="margin-top:4px"><b style="color:var(--text)">${fmtHM(tot)}</b> <span class="note">/ ${projGoal(p) || '?'}h collected</span></div>
       <div class="pbar" title="${pct}%"><i style="width:${pct}%"></i></div><div class="note">${pct}%</div>`;
     if (!open) return `<div class="proj" data-pid="${p.id}">${head}<div class="pbtns"><button type="button" data-pact="open">Details ▾</button></div></div>`;
     const ol = projOutlook(p), dayName = (iso, d) => d === 0 ? 'tonight' : new Date(iso + 'T12:00Z').toLocaleDateString(undefined, { weekday: 'long' });
     const bestTxt = !ol.best ? '🔴 Not usable from here in the next 7 nights (too low or behind your horizon).'
+      : ol.best.known && ol.best.clear === 0 ? `⚪ No clear dark hours in the forecast for the next 7 nights. When it clears: up to ${ol.best.up} dark h above ${state.tn.minAlt || 30}° a night · Moon ${Math.round(ol.best.illum * 100)}% on ${dayName(ol.best.iso, ol.best.d)}.`
       : `🟢 Best opportunity in the next 7 days: <b>${dayName(ol.best.iso, ol.best.d)}</b> · ${ol.best.known ? `${ol.best.clear} clear dark h forecast` : `${ol.best.up} dark h above ${state.tn.minAlt || 30}°`} · Moon ${Math.round(ol.best.illum * 100)}%${ol.best.known ? '' : ' <span class="note">(weather not loaded yet)</span>'}`;
     const seasTxt = !ol.season ? '' : ol.season.left != null
       ? `${ol.season.left < 30 ? '🟡' : '🟢'} About <b>${ol.season.left} days</b> left in its best season from here.`
       : `⚪ Its best season starts in about <b>${ol.season.starts} days</b> (${new Date(Date.now() + ol.season.starts * 864e5).toLocaleDateString(undefined, { month: 'long' })}).`;
-    const rows = filters.map((f) => { const c = by[f] || 0, fg = (+(p.fgoals || {})[f] || 0) * 3600;
-      return `<tr><td>${esc(f)}</td><td>${fmtHM(c)}</td><td><input type="number" min="0" step="0.5" data-fgoal="${esc(f)}" value="${fg ? fg / 3600 : ''}" placeholder="h"></td><td>${fg ? (c >= fg ? '✓' : fmtHM(fg - c)) : '—'}</td></tr>`; }).join('');
-    const sess = [...p.sessions].sort((a, b) => b.date.localeCompare(a.date)).map((s) => `<div class="sess"><span>${esc(s.date)} · ${esc(s.filter)} · ${s.n} × ${s.exp} s = ${fmtHM(s.n * s.exp)}${s.src && s.src !== 'manual' ? ` <span class="note">(${s.src === 'fits' ? 'FITS' : 'file names'})</span>` : ''}</span><button type="button" class="icon ghost" data-pact="delsess" data-sid="${s.id}" title="Remove this session">✕</button></div>`).join('');
     const fopts = [...new Set([projDefaultFilter(p), ...(state.filters || []).map((f) => f.name), ...PROJ_FILTERS])].map((f) => `<option>${esc(f)}</option>`).join('');
+    const rows = filters.map((f) => { const c = by[f] || 0, fg = (+(p.fgoals || {})[f] || 0) * 3600;
+      return `<tr><td>${by[f] ? `<input data-fren="${esc(f)}" value="${esc(f)}" list="projFilterList" title="Rename: changes this filter on all its sessions" style="width:100%;min-width:90px;max-width:170px">` : esc(f)}</td><td>${fmtHM(c)}</td><td><input type="number" min="0" step="0.5" data-fgoal="${esc(f)}" value="${fg ? fg / 3600 : ''}" placeholder="h"></td><td>${fg ? (c >= fg ? '✓' : fmtHM(fg - c)) : '—'}</td></tr>`; }).join('');
+    const sess = [...p.sessions].sort((a, b) => b.date.localeCompare(a.date)).map((s) => `<div class="sess"><span>${esc(s.date)} · ${esc(s.filter)} · ${s.n} × ${s.exp} s = ${fmtHM(s.n * s.exp)}${s.src && s.src !== 'manual' ? ` <span class="note">(${s.src === 'fits' ? 'FITS' : 'file names'})</span>` : ''}</span><button type="button" class="icon ghost" data-pact="delsess" data-sid="${s.id}" title="Remove this session">✕</button></div>`).join('');
     const form = projForm === 'manual' ? `<div class="pform"><div class="row"><label>Night <input type="date" data-pf="date" value="${tonightISO()}"></label>
         <label>Filter <input data-pf="filter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px"></label></div>
         <div class="row" style="margin-top:4px"><label>Subs <input type="number" data-pf="n" min="1" value="20" style="width:64px"></label> × <label><input type="number" data-pf="exp" min="1" value="300" style="width:64px"> s</label>
-        <button type="button" class="primary" data-pact="addsess">Add session</button> <button type="button" data-pact="closeform">Cancel</button></div>
-        <datalist id="projFilterList">${fopts}</datalist></div>`
+        <button type="button" class="primary" data-pact="addsess">Add session</button> <button type="button" data-pact="closeform">Cancel</button></div></div>`
       : projForm === 'names' ? `<div class="pform">Paste the list of your light-frame file names (e.g. from ASIAIR or N.I.N.A.). Exposure, filter and date are read from the names; darks, flats and bias are skipped.
         <textarea data-pf="names" placeholder="Light_M42_300.0s_Bin1_533MC_gain100_20261218-221500_-10.0C_0001.fit"></textarea>
         <div class="row" style="margin-top:4px"><span class="note">Filter when the name has none:</span> <input data-pf="nfilter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px">
-        <button type="button" class="primary" data-pact="parsenames">Read names</button> <button type="button" data-pact="closeform">Cancel</button></div><datalist id="projFilterList">${fopts}</datalist><div data-pf="preview"></div></div>`
+        <button type="button" class="primary" data-pact="parsenames">Read names</button> <button type="button" data-pact="closeform">Cancel</button></div><div data-pf="preview"></div></div>`
       : projForm === 'fits' ? `<div class="pform"><div data-pf="preview">Choose your light frames: <button type="button" data-pact="pickfits">Pick files…</button> <button type="button" data-pact="pickdir">Pick a folder…</button>
+        <div class="row" style="margin-top:6px"><span class="note">Filter when the header has none:</span> <input data-pf="ffilter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px"></div>
         <div class="note" style="margin-top:4px">Only the small header at the start of each file is read, on this device. Nothing is uploaded.</div></div>
         <div class="row" style="margin-top:4px"><button type="button" data-pact="closeform">Cancel</button></div></div>` : '';
     const rigOpts = state.rigs.map((r) => { const gg = rigGeom(r); return `<option value="${r.id}" ${r.id === p.rig ? 'selected' : ''}>${gg ? esc(gg.s.name + ' + ' + gg.c.name) : '?'}</option>`; }).join('');
     return `<div class="proj" data-pid="${p.id}">${head}
       <div class="pops">${bestTxt}${seasTxt ? '<br>' + seasTxt : ''}</div>
+      <datalist id="projFilterList">${fopts}</datalist>
       ${filters.length ? `<table><tr><th>Filter</th><th>Collected</th><th>Goal</th><th>Remaining</th></tr>${rows}</table>` : '<div class="note" style="margin:6px 0">No sessions yet: add your first below.</div>'}
       <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button></div>
       ${form}
       <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · goal &amp; rig</summary>
         <div style="margin:6px 0">${sess || '<span class="note">No sessions yet.</span>'}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><label class="note">Total goal <input type="number" min="0.5" step="0.5" data-pgoal value="${p.goal || ''}" style="width:64px"> h</label>
+        <div class="row" style="gap:6px;flex-wrap:wrap">${Object.values(p.fgoals || {}).some((x) => +x > 0) ? `<span class="note">Total goal ${projGoal(p)} h (the sum of the filter goals)</span>` : `<label class="note">Total goal <input type="number" min="0.5" step="0.5" data-pgoal value="${p.goal || ''}" style="width:64px"> h</label>`}
           <label class="note">Rig <select data-prig style="max-width:220px">${rigOpts}</select></label></div>
         <div class="row" style="margin-top:6px"><button type="button" class="icon ghost" data-pact="delete">Delete project</button></div></details>
       <div class="pbtns"><button type="button" data-pact="close">Hide details ▴</button></div></div>`;
@@ -8056,13 +8141,13 @@ function projPreview(p, el, groups, note, src) {
     <div class="row" style="margin-top:4px"><button type="button" class="primary" data-pact="confirmadd">Add to project</button> <button type="button" data-pact="closeform">Cancel</button></div></div>`;
   el._pending = { groups, src };
 }
-const FILTER_TOKEN = /(?:^|[_\-\s.])(Ha|H-?alpha|OIII|O3|SII|S2|Lum|L|R|G|B|RGB|OSC|L-?eXtreme|L-?eNhance|L-?Ultimate|ALP-?T|Duo|DualBand|Dual|UV-?IR|L-?Pro|CLS)(?=[_\-\s.]|$)/i;
+const FILTER_TOKEN = /(?:^|[_\-\s.])(Ha|H-?alpha|OIII|O3|SII|S2|Lum|L|R|G|B|RGB|OSC|L-?eXtreme|L-?eNhance|L-?Ultimate|ALP-?T|Duo|DualBand|Dual|SV220|HO|H-O|HaOIII|NBZ|UV-?IR|L-?Pro|CLS)(?=[_\-\s.]|$)/i;
 function filterName(raw, fallback) {
   if (!raw) return fallback;
   const t = String(raw).trim(), u = t.toUpperCase().replace(/[-\s]/g, '');
   if (/^(HA|HALPHA|H)$/.test(u)) return 'Ha'; if (/^(OIII|O3)$/.test(u)) return 'OIII'; if (/^(SII|S2)$/.test(u)) return 'SII';
   if (/^(L|LUM|LUMINANCE)$/.test(u)) return 'L'; if (/^(R|RED)$/.test(u)) return 'R'; if (/^(G|GREEN)$/.test(u)) return 'G'; if (/^(B|BLUE)$/.test(u)) return 'B';
-  if (/EXTREME|ENHANCE|ULTIMATE|ALPT|DUO|DUAL/.test(u)) return 'Dual narrowband';
+  if (/EXTREME|ENHANCE|ULTIMATE|ALPT|DUO|DUAL|SV220|HO$|^H\/?O|HAOIII|HOIII|NBZ|QUADBAND|TRIBAND/.test(u)) return 'Dual narrowband';
   return t;
 }
 function parseNames(text, fallback) {
@@ -8117,11 +8202,12 @@ document.addEventListener('click', async (e) => {
     projPreview(p, card.querySelector('[data-pf="preview"]'), r.groups, r.note, 'names');
   } else if (act === 'pickfits' || act === 'pickdir') {
     const inp = $(act === 'pickdir' ? '#projFitsDir' : '#projFits');
+    const ff = (card.querySelector('[data-pf="ffilter"]')?.value || '').trim();
     inp.onchange = async () => {
       const files = [...inp.files]; inp.value = '';
       const prev = card.querySelector('[data-pf="preview"]'); if (!files.length) return;
       prev.textContent = `Reading ${files.length} file headers…`;
-      const r = await readFitsLights(files, projDefaultFilter(p));
+      const r = await readFitsLights(files, ff || projDefaultFilter(p));
       const names = [p.label, p.t.name, p.t.mainId, ...(p.t.aliases || [])].filter(Boolean).map((x) => normId(String(x)).toLowerCase().replace(/\s+/g, ''));
       const other = [...r.objects].filter((o) => !names.some((n) => o.toLowerCase().replace(/\s+/g, '').includes(n) || n.includes(o.toLowerCase().replace(/\s+/g, ''))));
       const note = [r.skipped ? `${r.skipped} calibration frames skipped` : '', r.bad ? `${r.bad} files without an exposure time skipped` : '',
@@ -8142,13 +8228,19 @@ document.addEventListener('click', async (e) => {
     if (p.center) { state.center = p.center.slice(); aladin?.gotoRaDec(...state.center); drawFrames(); updateHud(); }
     if (act === 'plan') {
       const ol = projOutlook(p); if (ol.best && $('#night').value !== ol.best.iso) { $('#night').value = ol.best.iso; $('#night').dispatchEvent(new Event('change')); }
-      setTab('tonight'); showVisibility();
+      setTab('tonight'); showVisibility(); aiFocusProject(p.id);
     } else setTab('planner');
   }
 });
 document.addEventListener('change', (e) => {
   const card = e.target.closest('#projList [data-pid]'); if (!card) return;
   const p = state.projects.find((x) => x.id === card.dataset.pid); if (!p) return;
+  if (e.target.matches('[data-fren]')) {
+    const from = e.target.dataset.fren, to = filterName(e.target.value.trim(), e.target.value.trim()); if (!to || to === from) return;
+    for (const x of p.sessions) if (x.filter === from) x.filter = to;
+    if (p.fgoals && from in p.fgoals) { p.fgoals[to] = (+p.fgoals[to] || 0) + (+p.fgoals[from] || 0); delete p.fgoals[from]; }
+    saveStore(); projPlanMemo.clear(); renderProjects(p.id); return;
+  }
   if (e.target.matches('[data-pgoal]')) { p.goal = Math.max(0, +e.target.value || 0); saveStore(); renderProjects(p.id); }
   else if (e.target.matches('[data-prig]')) { p.rig = e.target.value; saveStore(); projPlanMemo.clear(); renderProjects(p.id); }
   else if (e.target.matches('[data-fgoal]')) { p.fgoals = p.fgoals || {}; const v = +e.target.value || 0; if (v) p.fgoals[e.target.dataset.fgoal] = v; else delete p.fgoals[e.target.dataset.fgoal]; saveStore(); renderProjects(p.id); }
