@@ -175,6 +175,22 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .parentbox .pk { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
   .parentbox .pnum { font-size: 17px; font-weight: 700; color: var(--accent); }
   html.celestial .parentbox .pk, html.celestial .parentbox .pnum { font-family: 'Audiowide', sans-serif; font-weight: 400; }
+  .proj { border-top: 1px solid var(--line); padding: 10px 0; } .proj:first-child { border-top: none; padding-top: 2px; }
+  .proj .pt { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .proj .pt b { font-size: 14px; color: var(--text); }
+  .proj .pbar { position: relative; height: 10px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; margin: 6px 0 4px; }
+  .proj .pbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #c58bff, #7fe3ff); border-radius: 6px; }
+  .proj table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
+  .proj th { text-align: left; color: var(--muted); font-weight: 500; padding: 2px 4px; border-bottom: 1px solid var(--line); }
+  .proj td { padding: 3px 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+  .proj td input { width: 56px; padding: 2px 4px; }
+  .proj .pops { margin: 4px 0; font-size: 12.5px; line-height: 1.5; }
+  .proj .pbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .proj .pbtns button { font-size: 12px; padding: 3px 9px; }
+  .proj .pform { margin-top: 8px; padding: 8px; background: var(--panel-2); border-radius: 8px; font-size: 12.5px; }
+  .proj .pform .row { gap: 6px; flex-wrap: wrap; } .proj .pform input, .proj .pform select { padding: 3px 6px; }
+  .proj .pform textarea { width: 100%; min-height: 90px; font: 11px ui-monospace, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; box-sizing: border-box; }
+  .proj details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .proj .sess { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  .proj .sess button { padding: 0 6px; font-size: 11px; }
   .mplanbtn { margin-top: 5px; padding: 2px 9px; font-size: 12px; }
   .mplanbtn.on { border-color: var(--accent); color: var(--accent); }
   .mplan { margin-top: 6px; padding: 6px 10px; background: var(--panel-2); border-radius: 6px; font-size: 12.5px; line-height: 1.5; cursor: default; }
@@ -545,7 +561,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-22</p>
+        <p class="note" id="appVersion">Version 2026-12-22b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -573,7 +589,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
     <section data-tab="planner" class="card" id="targetCard">
       <span class="tgtbtns"><button type="button" class="icon ghost donebtn" id="doneBtn" hidden title="Mark this target as already imaged: Tonight's list and the AI planner then rank it lower">○ Imaged?</button>
-      <button type="button" class="icon ghost wishbtn" id="wishBtn" hidden title="Save this target (and its framing) to your wish list">☆ Wish list</button></span>
+      <button type="button" class="icon ghost wishbtn" id="wishBtn" hidden title="Save this target (and its framing) to your wish list">☆ Wish list</button>
+      <button type="button" class="icon ghost projbtn" id="projBtn" hidden title="Track integration time for this target as an imaging project">◎ Project</button></span>
       <details id="tgtDetails">
       <summary class="tgtsum"><span class="tgtlabel">Target</span> <span id="tgtSum" class="note">search for an object</span></summary>
       <div id="targetBody" class="note" style="margin-top:8px">Search for an object to see its details.</div>
@@ -670,6 +687,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       </div>
     </section>
 
+
+    <section data-tab="projects" class="card" id="projCard">
+      <h2>My imaging projects <span class="note" id="projCount" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="projList"></div>
+      <div class="note" style="margin-top:8px">Track integration time per target and filter: add sessions by hand, from your FITS files, or by pasting file names. <b>Your files stay on your device</b>: only exposure times, filters and dates are read.</div>
+      <input type="file" id="projFits" multiple hidden accept=".fit,.fits,.fts,.FIT,.FITS,.FTS">
+      <input type="file" id="projFitsDir" hidden webkitdirectory>
+    </section>
 
     <section data-tab="projects" class="card" id="wishCard">
       <h2>Wish list <span class="note" id="wishFor" style="text-transform:none;letter-spacing:0"></span></h2>
@@ -1085,7 +1110,7 @@ function saveStore() {
   try {
     const txt = JSON.stringify({
       scopes: state.scopes, cams: state.cams, rigs: state.rigs, survey: state.survey,
-      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, exoMap: state.exoMap, theme: state.theme, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
+      boost: state.boost, tn: state.tn, filters: state.filters, seeing: state.seeing, useFcSeeing: state.useFcSeeing, defaultSite: state.defaultSite, follow: state.follow, wxModel: state.wxModel, dust: state.dust, subLen: state.subLen, galOverlay: state.galOverlay, exoMap: state.exoMap, theme: state.theme, projects: state.projects, camSides: state.camSides, horizons: state.horizons, places: state.places, wish: state.wish, done: state.done, siteFeeds: state.siteFeeds,
     });
     localStorage.setItem(KEY, txt);
     if (txt !== lastSaved && typeof syncEdited === 'function') syncEdited();   // a real change: sync it
@@ -1109,6 +1134,7 @@ const state = {
   galOverlay: saved.galOverlay ?? true,
   exoMap: saved.exoMap ?? true,
   theme: saved.theme || 'classic',
+  projects: saved.projects || [],   // imaging projects: [{id, key, label, t, size, center, rots, rig, goal (h), fgoals {filter: h}, sessions [{id, date, filter, n, exp, src}], created}]
   places: saved.places || null,
   wish: saved.wish || [],
   done: saved.done || [],   // targets you've marked: [{key, label, at, not}] — not:true = 'not done yet' even if a photo of it is in your gallery
@@ -3890,6 +3916,7 @@ $('#doneBtn')?.addEventListener('click', () => {
   saveStore(); doneMark(); renderWish(); scheduleTonight(); track('done/' + (st === null ? 'mark' : st === 'auto' ? 'again' : 'clear'));
 });
 function wishMark() {
+  try { projMark(); } catch {}
   try { doneMark(); } catch {}
   const t = state.target, b = $('#wishBtn'); if (!b) return;
   b.hidden = !t || !!t.comet;
@@ -5325,7 +5352,7 @@ async function loadWeek(force) {
   try {
     const j = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=GMT&past_days=1&forecast_days=9&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation_probability,precipitation,wind_gusts_10m,relative_humidity_2m&models=${state.wxModel}`);
     if (key !== weekKey) return;
-    weekData = j; renderWeek();
+    weekData = j; renderWeek(); try { projPlanMemo.clear(); if ($('#app').dataset.tab === 'projects') renderProjects(); } catch {}
   } catch (e) { weekAt = 0; $('#week').innerHTML = `<span class="note">${esc(e.message)}</span>`; }
 }
 function renderWeek() {
@@ -6980,6 +7007,7 @@ function setTab(name, quiet) {
     if (!quiet) track('tab/' + name);
   }
   if (name === 'planner' || name === 'tonight') setTimeout(drawAltChart, 60);
+  if (name === 'projects') setTimeout(() => { try { renderProjects(); } catch {} }, 0);
   if (name === 'tools' && typeof exoLoad === 'function') setTimeout(() => { try { if (exoState === 'idle') exoLoad(); else { renderExo(); exoFind(); } } catch {} }, 0);
   if (name === 'tonight') setTimeout(() => { try { renderAi(); } catch {} }, 0);   // rig or filter changes made on Frame
 }
@@ -7164,7 +7192,7 @@ $('#addCam').addEventListener('click', () => $('#camTbl tbody').insertAdjacentHT
 $('#eqDlg').addEventListener('click', (e) => { if (e.target.matches('[data-del]')) e.target.closest('tr').remove(); });
 
 /* ---------- Backup: export / import ---------- */
-const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'theme', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
+const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'theme', 'projects', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
 const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataUrlToBlob = async (u) => (await fetch(u)).blob();
 function downloadFile(name, text) {
@@ -7883,6 +7911,250 @@ document.addEventListener('click', (e) => {
 for (const id of ['#exoNights', '#exoMag', '#exoDepth', '#exoFull']) $(id)?.addEventListener('change', renderExo);
 $('#exoQ')?.addEventListener('input', () => { clearTimeout(exoFind.t); exoFind.t = setTimeout(exoFind, 200); });
 if ($('#app').dataset.tab === 'tools') exoLoad();
+/* ---------- Imaging projects: integration time per target and filter, best night ahead, season left ---------- */
+const PROJ_FILTERS = ['Dual narrowband', 'Ha', 'OIII', 'SII', 'L', 'R', 'G', 'B', 'RGB / one-shot colour', 'UV/IR cut', 'Light pollution', 'No filter'];
+const fmtHM = (sec) => { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`; };
+const projOf = (t) => (t ? state.projects.find((p) => p.key === wishKey(t)) : null);
+function projDefaultFilter(p) {
+  const r = state.rigs.find((x) => x.id === p.rig), f = r && filterById(r.filter);
+  if (!f) return 'No filter';
+  return f.type === 'db' ? 'Dual narrowband' : f.name;
+}
+function projNew() {
+  const t = state.target; if (!t || t.comet) return;
+  let p = projOf(t);
+  if (!p) {
+    const rig = state.rigs.find((r) => r.on) || state.rigs[0];
+    p = { id: newId(), key: wishKey(t), label: $('#q').value || normId(t.mainId || t.name), t: { ...t }, size: state.size ? { ...state.size } : null,
+      center: state.center.slice(), rots: Object.fromEntries(state.rigs.filter((r) => r.on).map((r) => [r.id, r.rot || 0])),
+      rig: rig?.id || null, goal: 10, fgoals: {}, sessions: [], created: Date.now() };
+    state.projects.unshift(p); saveStore(); track('project/new');
+  }
+  projMark(); setTab('projects'); renderProjects(p.id);
+}
+function projMark() {
+  const b = $('#projBtn'), t = state.target; if (!b) return;
+  b.hidden = !t || !!t.comet;
+  const p = projOf(t); b.textContent = p ? '◉ Project' : '◎ Project'; b.classList.toggle('on', !!p);
+  b.title = p ? 'Open this imaging project' : 'Track integration time for this target as an imaging project';
+}
+function projTotals(p) {
+  const by = {}; let tot = 0;
+  for (const s of p.sessions) { const sec = s.n * s.exp; by[s.filter] = (by[s.filter] || 0) + sec; tot += sec; }
+  return { by, tot };
+}
+// the night (date it starts) of a moment: an exposure at 02:00 belongs to the night before
+const nightOf = (ms) => new Date(ms + state.site.tz * 3600e3 - 12 * 3600e3).toISOString().slice(0, 10);
+const projPlanMemo = new Map();
+function projOutlook(p) {   // best night of the next 7 and days left in the season, at the current site (cached per day)
+  const key = `${p.id}|${state.site.lat},${state.site.lon}|${tonightISO()}|${weekAt}|${(state.horizons || []).length}`;
+  if (projPlanMemo.has(key)) return projPlanMemo.get(key);
+  const { tz, lat, lon } = state.site, { ra, dec } = p.t, today = tonightISO();
+  const W = weekData ? hourlyLookup(weekData) : null;
+  const nb = /narrow|ha|oiii|sii|dual/i.test(projDefaultFilter(p));
+  const nightT0 = (iso) => { const [y, mo, d] = iso.split('-').map(Number); return Math.floor((Date.UTC(y, mo - 1, d, 16) - tz * 3600e3) / 3600e3) * 3600e3; };
+  const minA = state.tn.minAlt || 30, hz = siteHorizon();
+  let best = null; const week = [];
+  for (let d = 0; d < 7; d++) {
+    const iso = new Date(Date.parse(today + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10), t0 = nightT0(iso);
+    let up = 0, clear = 0, known = 0, moonUp = 0;
+    for (let ms = t0; ms < t0 + 16 * 3600e3; ms += 3600e3) {
+      const mid = ms + 1800e3, [sr, sd] = sunRaDec(mid); if (altAz(sr, sd, mid, lat, lon) >= -18) continue;
+      if (!skyClear(ra, dec, mid, minA, hz).ok) continue;
+      const [mr, md] = moonRaDec(mid), mUp = altAz(mr, md, mid, lat, lon) > 0;
+      up++; if (mUp) moonUp++;
+      const cl = W ? W('cloud_cover', ms) : null;
+      if (cl != null) { known++; if (cl < 25) clear++; }
+    }
+    const illum = moonPhase(t0 + 8 * 3600e3).illum;
+    const good = (known ? clear : up) - (nb ? 0 : moonUp * illum * 0.8);   // broadband: moonlit hours count for less
+    week.push({ iso, up, clear, known, illum });
+    if (up && (!best || good > best.good)) best = { iso, d, good, up, clear, known, illum };
+  }
+  // season: nights with a good share of the target's best yearly darkness, counted from tonight
+  const S = seasonStrip(ra, dec), peak = Math.max(...S.map((x) => x.h), 0), thr = Math.max(2, peak * 0.6);
+  let season = null;
+  if (peak > 0.5) {
+    const hAt = (k) => usableHours(ra, dec, nightT0(new Date(Date.parse(today + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10)), 30 * 60e3).h;
+    if (hAt(0) >= thr) { let k = 1; while (k < 200 && hAt(k) >= thr) k += 3; season = { left: Math.max(1, k - 1) }; }
+    else { let k = 3; while (k < 366 && hAt(k) < thr) k += 3; season = k < 366 ? { starts: k } : null; }
+  }
+  const out = { best, week, season };
+  projPlanMemo.set(key, out);
+  return out;
+}
+let projOpen = null, projForm = null;   // which project is expanded, and which add-form is open on it
+function renderProjects(openId) {
+  const box = $('#projList'); if (!box) return;
+  if (openId) projOpen = openId;
+  const ps = state.projects || [];
+  $('#projCount').textContent = ps.length ? `· ${ps.length}` : '';
+  const t = state.target, canNew = t && !t.comet && !projOf(t);
+  const newBtn = canNew ? `<button type="button" class="icon" data-pact="new">＋ New project: ${esc(normId(t.mainId || t.name))}</button>` : '';
+  if (!ps.length) { box.innerHTML = `<div class="note">No projects yet. Load a target (Planner tab) and press <b>◎ Project</b> on its card, or: </div><div style="margin-top:6px">${newBtn || '<span class="note">search for a target first.</span>'}</div>`; return; }
+  box.innerHTML = (newBtn ? `<div style="margin-bottom:6px">${newBtn}</div>` : '') + ps.map((p) => {
+    const { by, tot } = projTotals(p), goal = (+p.goal || 0) * 3600, pct = goal ? Math.min(100, Math.round(tot / goal * 100)) : 0;
+    const rig = state.rigs.find((r) => r.id === p.rig), g = rig && rigGeom(rig);
+    const rigTxt = g ? `${esc(g.s.name)} · ${esc(g.c.name)}` : '<span class="note">no rig chosen</span>';
+    const open = projOpen === p.id;
+    const filters = [...new Set([...Object.keys(p.fgoals || {}).filter((f) => +p.fgoals[f] > 0), ...Object.keys(by)])];
+    const head = `<div class="pt"><b>${esc(p.label)}</b> <span class="note">${esc(p.t.typeDesc || '')}</span>${goal && tot >= goal ? ' <span class="tag good">✓ goal reached</span>' : ''}</div>
+      <div class="note">${rigTxt}</div>
+      <div style="margin-top:4px"><b style="color:var(--text)">${fmtHM(tot)}</b> <span class="note">/ ${p.goal || '?'}h collected</span></div>
+      <div class="pbar" title="${pct}%"><i style="width:${pct}%"></i></div><div class="note">${pct}%</div>`;
+    if (!open) return `<div class="proj" data-pid="${p.id}">${head}<div class="pbtns"><button type="button" data-pact="open">Details ▾</button></div></div>`;
+    const ol = projOutlook(p), dayName = (iso, d) => d === 0 ? 'tonight' : new Date(iso + 'T12:00Z').toLocaleDateString(undefined, { weekday: 'long' });
+    const bestTxt = !ol.best ? '🔴 Not usable from here in the next 7 nights (too low or behind your horizon).'
+      : `🟢 Best opportunity in the next 7 days: <b>${dayName(ol.best.iso, ol.best.d)}</b> · ${ol.best.known ? `${ol.best.clear} clear dark h forecast` : `${ol.best.up} dark h above ${state.tn.minAlt || 30}°`} · Moon ${Math.round(ol.best.illum * 100)}%${ol.best.known ? '' : ' <span class="note">(weather not loaded yet)</span>'}`;
+    const seasTxt = !ol.season ? '' : ol.season.left != null
+      ? `${ol.season.left < 30 ? '🟡' : '🟢'} About <b>${ol.season.left} days</b> left in its best season from here.`
+      : `⚪ Its best season starts in about <b>${ol.season.starts} days</b> (${new Date(Date.now() + ol.season.starts * 864e5).toLocaleDateString(undefined, { month: 'long' })}).`;
+    const rows = filters.map((f) => { const c = by[f] || 0, fg = (+(p.fgoals || {})[f] || 0) * 3600;
+      return `<tr><td>${esc(f)}</td><td>${fmtHM(c)}</td><td><input type="number" min="0" step="0.5" data-fgoal="${esc(f)}" value="${fg ? fg / 3600 : ''}" placeholder="h"></td><td>${fg ? (c >= fg ? '✓' : fmtHM(fg - c)) : '—'}</td></tr>`; }).join('');
+    const sess = [...p.sessions].sort((a, b) => b.date.localeCompare(a.date)).map((s) => `<div class="sess"><span>${esc(s.date)} · ${esc(s.filter)} · ${s.n} × ${s.exp} s = ${fmtHM(s.n * s.exp)}${s.src && s.src !== 'manual' ? ` <span class="note">(${s.src === 'fits' ? 'FITS' : 'file names'})</span>` : ''}</span><button type="button" class="icon ghost" data-pact="delsess" data-sid="${s.id}" title="Remove this session">✕</button></div>`).join('');
+    const fopts = [...new Set([projDefaultFilter(p), ...(state.filters || []).map((f) => f.name), ...PROJ_FILTERS])].map((f) => `<option>${esc(f)}</option>`).join('');
+    const form = projForm === 'manual' ? `<div class="pform"><div class="row"><label>Night <input type="date" data-pf="date" value="${tonightISO()}"></label>
+        <label>Filter <input data-pf="filter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px"></label></div>
+        <div class="row" style="margin-top:4px"><label>Subs <input type="number" data-pf="n" min="1" value="20" style="width:64px"></label> × <label><input type="number" data-pf="exp" min="1" value="300" style="width:64px"> s</label>
+        <button type="button" class="primary" data-pact="addsess">Add session</button> <button type="button" data-pact="closeform">Cancel</button></div>
+        <datalist id="projFilterList">${fopts}</datalist></div>`
+      : projForm === 'names' ? `<div class="pform">Paste the list of your light-frame file names (e.g. from ASIAIR or N.I.N.A.). Exposure, filter and date are read from the names; darks, flats and bias are skipped.
+        <textarea data-pf="names" placeholder="Light_M42_300.0s_Bin1_533MC_gain100_20261218-221500_-10.0C_0001.fit"></textarea>
+        <div class="row" style="margin-top:4px"><span class="note">Filter when the name has none:</span> <input data-pf="nfilter" list="projFilterList" value="${esc(projDefaultFilter(p))}" style="width:150px">
+        <button type="button" class="primary" data-pact="parsenames">Read names</button> <button type="button" data-pact="closeform">Cancel</button></div><datalist id="projFilterList">${fopts}</datalist><div data-pf="preview"></div></div>`
+      : projForm === 'fits' ? `<div class="pform"><div data-pf="preview">Choose your light frames: <button type="button" data-pact="pickfits">Pick files…</button> <button type="button" data-pact="pickdir">Pick a folder…</button>
+        <div class="note" style="margin-top:4px">Only the small header at the start of each file is read, on this device. Nothing is uploaded.</div></div>
+        <div class="row" style="margin-top:4px"><button type="button" data-pact="closeform">Cancel</button></div></div>` : '';
+    const rigOpts = state.rigs.map((r) => { const gg = rigGeom(r); return `<option value="${r.id}" ${r.id === p.rig ? 'selected' : ''}>${gg ? esc(gg.s.name + ' + ' + gg.c.name) : '?'}</option>`; }).join('');
+    return `<div class="proj" data-pid="${p.id}">${head}
+      <div class="pops">${bestTxt}${seasTxt ? '<br>' + seasTxt : ''}</div>
+      ${filters.length ? `<table><tr><th>Filter</th><th>Collected</th><th>Goal</th><th>Remaining</th></tr>${rows}</table>` : '<div class="note" style="margin:6px 0">No sessions yet: add your first below.</div>'}
+      <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button></div>
+      ${form}
+      <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · goal &amp; rig</summary>
+        <div style="margin:6px 0">${sess || '<span class="note">No sessions yet.</span>'}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><label class="note">Total goal <input type="number" min="0.5" step="0.5" data-pgoal value="${p.goal || ''}" style="width:64px"> h</label>
+          <label class="note">Rig <select data-prig style="max-width:220px">${rigOpts}</select></label></div>
+        <div class="row" style="margin-top:6px"><button type="button" class="icon ghost" data-pact="delete">Delete project</button></div></details>
+      <div class="pbtns"><button type="button" data-pact="close">Hide details ▴</button></div></div>`;
+  }).join('');
+}
+function projAddSessions(p, list, src) {
+  for (const s of list) p.sessions.push({ id: newId(), date: s.date, filter: s.filter || 'No filter', n: s.n, exp: s.exp, src });
+  saveStore(); projPlanMemo.clear(); projForm = null; renderProjects(p.id); track('project/add-' + src);
+}
+function projGroup(items) {   // [{date, filter, exp}] → sessions grouped by night, filter and exposure
+  const g = new Map();
+  for (const it of items) { const k = `${it.date}|${it.filter}|${it.exp}`; const v = g.get(k) || { date: it.date, filter: it.filter, exp: it.exp, n: 0 }; v.n++; g.set(k, v); }
+  return [...g.values()].sort((a, b) => a.date.localeCompare(b.date) || a.filter.localeCompare(b.filter));
+}
+function projPreview(p, el, groups, note, src) {
+  if (!groups.length) { el.innerHTML = `<div class="note" style="margin-top:6px">${note || 'No light frames found.'}</div>`; return; }
+  const tot = groups.reduce((a, g) => a + g.n * g.exp, 0);
+  el.innerHTML = `<div style="margin-top:6px"><b>${groups.reduce((a, g) => a + g.n, 0)} light frames · ${fmtHM(tot)}</b>${note ? `<div class="note">${note}</div>` : ''}
+    ${groups.map((g) => `<div class="sess"><span>${esc(g.date)} · ${esc(g.filter)} · ${g.n} × ${g.exp} s</span></div>`).join('')}
+    <div class="row" style="margin-top:4px"><button type="button" class="primary" data-pact="confirmadd">Add to project</button> <button type="button" data-pact="closeform">Cancel</button></div></div>`;
+  el._pending = { groups, src };
+}
+const FILTER_TOKEN = /(?:^|[_\-\s.])(Ha|H-?alpha|OIII|O3|SII|S2|Lum|L|R|G|B|RGB|OSC|L-?eXtreme|L-?eNhance|L-?Ultimate|ALP-?T|Duo|DualBand|Dual|UV-?IR|L-?Pro|CLS)(?=[_\-\s.]|$)/i;
+function filterName(raw, fallback) {
+  if (!raw) return fallback;
+  const t = String(raw).trim(), u = t.toUpperCase().replace(/[-\s]/g, '');
+  if (/^(HA|HALPHA|H)$/.test(u)) return 'Ha'; if (/^(OIII|O3)$/.test(u)) return 'OIII'; if (/^(SII|S2)$/.test(u)) return 'SII';
+  if (/^(L|LUM|LUMINANCE)$/.test(u)) return 'L'; if (/^(R|RED)$/.test(u)) return 'R'; if (/^(G|GREEN)$/.test(u)) return 'G'; if (/^(B|BLUE)$/.test(u)) return 'B';
+  if (/EXTREME|ENHANCE|ULTIMATE|ALPT|DUO|DUAL/.test(u)) return 'Dual narrowband';
+  return t;
+}
+function parseNames(text, fallback) {
+  const items = []; let skipped = 0, noExp = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const base = line.split(/[\\/]/).pop();
+    if (/(^|[_\-\s.])(dark|flat|bias|offset|darkflat)s?([_\-\s.]|$)/i.test(base)) { skipped++; continue; }
+    const em = base.match(/(?:^|[_\-\s])(\d+(?:\.\d+)?)\s*(?:s|sec|secs)(?=[_\-\s.]|$)/i) || base.match(/EXP(?:OSURE)?[_\-]?(\d+(?:\.\d+)?)/i);
+    if (!em) { noExp++; continue; }
+    const fm = base.match(FILTER_TOKEN);
+    const dm = base.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?:[-_T]?(\d{2})[-_:]?(\d{2}))?/);
+    let date = tonightISO();
+    if (dm) { const d = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3])); if (dm[4] != null && +dm[4] < 12) d.setUTCDate(d.getUTCDate() - 1); date = d.toISOString().slice(0, 10); }
+    items.push({ date, filter: filterName(fm?.[1], fallback), exp: Math.round(+em[1] * 10) / 10 });
+  }
+  const note = [skipped ? `${skipped} calibration frames skipped` : '', noExp ? `${noExp} names without an exposure time skipped` : ''].filter(Boolean).join(' · ');
+  return { groups: projGroup(items), note };
+}
+async function readFitsLights(files, fallback) {
+  const items = []; let skipped = 0, bad = 0; const objects = new Set();
+  for (const f of files) {
+    if (!/\.(fits?|fts)$/i.test(f.name)) continue;
+    try {
+      const h = parseFitsHeader(await f.slice(0, 2880 * 8).arrayBuffer());
+      const typ = String(h.IMAGETYP || h.FRAME || h.FRAMETYP || '').toLowerCase();
+      if (/dark|flat|bias|offset/.test(typ)) { skipped++; continue; }
+      const exp = +(h.EXPTIME ?? h.EXPOSURE ?? h.EXP ?? NaN); if (!(exp > 0)) { bad++; continue; }
+      const t = Date.parse(String(h['DATE-OBS'] || h.DATE || '').replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(String(h['DATE-OBS'] || '')) ? '' : 'Z'));
+      if (h.OBJECT) objects.add(String(h.OBJECT).trim());
+      items.push({ date: isFinite(t) ? nightOf(t) : tonightISO(), filter: filterName(h.FILTER || h.FILTER1, fallback), exp: Math.round(exp * 10) / 10 });
+    } catch { bad++; }
+  }
+  return { items, skipped, bad, objects };
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pact]'); if (!b) return;
+  const act = b.dataset.pact;
+  if (act === 'new') { projNew(); return; }
+  const card = b.closest('[data-pid]'), p = card && state.projects.find((x) => x.id === card.dataset.pid); if (!p) return;
+  if (act === 'open') { projOpen = p.id; projForm = null; renderProjects(); }
+  else if (act === 'close') { projOpen = null; projForm = null; renderProjects(); }
+  else if (['manual', 'names', 'fits'].includes(act)) { projForm = projForm === act ? null : act; renderProjects(p.id); }
+  else if (act === 'closeform') { projForm = null; renderProjects(p.id); }
+  else if (act === 'addsess') {
+    const v = (k) => card.querySelector(`[data-pf="${k}"]`)?.value;
+    const n = Math.round(+v('n')), exp = +v('exp');
+    if (!(n > 0 && exp > 0)) return;
+    projAddSessions(p, [{ date: v('date') || tonightISO(), filter: (v('filter') || '').trim() || 'No filter', n, exp }], 'manual');
+  } else if (act === 'parsenames') {
+    const r = parseNames(card.querySelector('[data-pf="names"]').value, (card.querySelector('[data-pf="nfilter"]').value || '').trim() || 'No filter');
+    projPreview(p, card.querySelector('[data-pf="preview"]'), r.groups, r.note, 'names');
+  } else if (act === 'pickfits' || act === 'pickdir') {
+    const inp = $(act === 'pickdir' ? '#projFitsDir' : '#projFits');
+    inp.onchange = async () => {
+      const files = [...inp.files]; inp.value = '';
+      const prev = card.querySelector('[data-pf="preview"]'); if (!files.length) return;
+      prev.textContent = `Reading ${files.length} file headers…`;
+      const r = await readFitsLights(files, projDefaultFilter(p));
+      const names = [p.label, p.t.name, p.t.mainId, ...(p.t.aliases || [])].filter(Boolean).map((x) => normId(String(x)).toLowerCase().replace(/\s+/g, ''));
+      const other = [...r.objects].filter((o) => !names.some((n) => o.toLowerCase().replace(/\s+/g, '').includes(n) || n.includes(o.toLowerCase().replace(/\s+/g, ''))));
+      const note = [r.skipped ? `${r.skipped} calibration frames skipped` : '', r.bad ? `${r.bad} files without an exposure time skipped` : '',
+        other.length ? `⚠ OBJECT in the headers: ${other.slice(0, 3).map(esc).join(', ')}: check these are the right files` : ''].filter(Boolean).join(' · ');
+      projPreview(p, prev, projGroup(r.items), note, 'fits');
+    };
+    inp.click();
+  } else if (act === 'confirmadd') {
+    const prev = b.closest('[data-pf="preview"]'), pend = prev?._pending; if (!pend) return;
+    projAddSessions(p, pend.groups, pend.src);
+  } else if (act === 'delsess') { p.sessions = p.sessions.filter((s) => s.id !== b.dataset.sid); saveStore(); projPlanMemo.clear(); renderProjects(p.id); }
+  else if (act === 'delete') { if (!confirm(`Delete the project "${p.label}" and its ${p.sessions.length} sessions?`)) return; state.projects = state.projects.filter((x) => x !== p); saveStore(); projMark(); renderProjects(); }
+  else if (act === 'frame' || act === 'plan') {
+    setTarget({ ...p.t }, p.size ? { ...p.size } : null, p.label);
+    let rotated = false; for (const r of state.rigs) if (p.rots && r.id in p.rots && r.rot !== p.rots[r.id]) { r.rot = p.rots[r.id]; rotated = true; }
+    const r = state.rigs.find((x) => x.id === p.rig); if (r && !r.on) { r.on = true; rotated = true; }
+    if (rotated) { saveStore(); renderRigs(); }
+    if (p.center) { state.center = p.center.slice(); aladin?.gotoRaDec(...state.center); drawFrames(); updateHud(); }
+    if (act === 'plan') {
+      const ol = projOutlook(p); if (ol.best && $('#night').value !== ol.best.iso) { $('#night').value = ol.best.iso; $('#night').dispatchEvent(new Event('change')); }
+      setTab('tonight'); showVisibility();
+    } else setTab('planner');
+  }
+});
+document.addEventListener('change', (e) => {
+  const card = e.target.closest('#projList [data-pid]'); if (!card) return;
+  const p = state.projects.find((x) => x.id === card.dataset.pid); if (!p) return;
+  if (e.target.matches('[data-pgoal]')) { p.goal = Math.max(0, +e.target.value || 0); saveStore(); renderProjects(p.id); }
+  else if (e.target.matches('[data-prig]')) { p.rig = e.target.value; saveStore(); projPlanMemo.clear(); renderProjects(p.id); }
+  else if (e.target.matches('[data-fgoal]')) { p.fgoals = p.fgoals || {}; const v = +e.target.value || 0; if (v) p.fgoals[e.target.dataset.fgoal] = v; else delete p.fgoals[e.target.dataset.fgoal]; saveStore(); renderProjects(p.id); }
+});
+$('#projBtn').addEventListener('click', () => { const p = projOf(state.target); if (p) { setTab('projects'); renderProjects(p.id); } else projNew(); });
+
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
   const a = e.target.closest('.contactlink'); if (!a) return;
