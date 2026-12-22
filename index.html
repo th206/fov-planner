@@ -570,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-23e</p>
+        <p class="note" id="appVersion">Version 2026-12-24</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -693,10 +693,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       </div>
       <div id="aiOut"></div>
       <div id="aiUsage" class="note" style="margin-top:6px"></div>
-      <details class="info"><summary>ⓘ How this works</summary><div class="wxnote">Lightframe AI sends only what the planner has already worked out for this night: the rigs you ticked (field, image scale, filter, wind limit), the best targets for them with the hours each one is clear of your horizon, the hour-by-hour forecast, the Moon, your sky's Bortle class, your wish list with its notes, and your imaging projects (hours collected and still needed per filter). Your site is rounded to about 10 km. The AI (Claude, by Anthropic) arranges these into a plan; check times against the Visibility chart before you rely on them. Nothing is kept after the answer is sent back.</div></details>
+      <details class="info"><summary>ⓘ How this works</summary><div class="wxnote">Lightframe AI sends only what the planner has already worked out for this night: the rigs you ticked (field, image scale, filter, wind limit), the best targets for them with the hours each one is clear of your horizon, the hour-by-hour forecast, the Moon, your sky's Bortle class, your wish list with its notes, and your imaging projects (hours collected and still needed per filter). Your site is rounded to about 10 km. The AI (Claude, by Anthropic) arranges these into a plan; check times against the Visibility chart on the Planner before you rely on them. Nothing is kept after the answer is sent back.</div></details>
     </section>
 
-    <section data-tab="tonight planner" class="card">
+    <section data-tab="planner" class="card">
       <h2><span>Visibility <span class="note loadedname" id="visName"></span></span> <input id="night" type="date" aria-label="Night of" autocomplete="off"></h2>
       <canvas id="altChart" aria-label="Altitude of target through the night"></canvas>
       <div class="altsum" id="altSum"></div>
@@ -730,7 +730,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </section>
 
     <section data-tab="tonight" class="card" id="tonightCard">
-      <h2>Tonight's targets <span class="note" id="tnCount"></span></h2>
+      <h2><span>Tonight's targets <span class="note" id="tnCount"></span></span> <input id="nightT" type="date" aria-label="Night of" autocomplete="off" title="Plan for another night"></h2>
       <div class="row"><label style="flex:1">For <select id="tnRig" style="flex:1"></select></label></div>
       <select id="tnPick" class="tnpick" aria-label="Choose a target"></select>
       <div id="tnList"></div>
@@ -749,7 +749,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
           <label>Sort <select id="tnSort"><option value="best">Best tonight</option><option value="hours">Usable hours</option><option value="fit">Best fit</option><option value="bright">Brightest</option><option value="size">Largest</option></select></label>
         </div>
       </details>
-      <details class="info"><summary>ⓘ How this list works</summary><div class="wxnote">For the night (date under Visibility) and the place set in Sky. Hours count astronomical darkness with the target above your minimum altitude.
+      <details class="info"><summary>ⓘ How this list works</summary><div class="wxnote">For the night (the date at the top of this card) and the place set in Sky. Hours count astronomical darkness with the target above your minimum altitude.
         Pick a target from the list to load it; for mosaics the rig's grid and rotation are set for you. Catalog: OpenNGC (CC-BY-SA 4.0) and Sharpless (1959).</div></details>
     </section>
 
@@ -4374,7 +4374,7 @@ function pickTonight(k) {
   showVisibility();
 }
 // after loading from Tonight: stay on this tab and bring the altitude curve into view; "Frame it ▸" goes to the map
-function showVisibility() { requestAnimationFrame(() => $('#altChart')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); }
+function showVisibility() { requestAnimationFrame(() => { const c = $('#altChart'); if (c && c.offsetParent) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); }
 function showCatalogTarget(c, scroll = true) {
   const t = { name: c.id, mainId: c.id, ra: c.ra, dec: c.dec, typeDesc: TYPE_NAMES[c.t], mags: c.mag != null ? { V: c.mag } : {},
     aliases: [c.name, ...c.alt.split(' · ')].filter(Boolean) };
@@ -7032,6 +7032,7 @@ function setTab(name, quiet) {
     if (!quiet) track('tab/' + name);
   }
   if (name === 'planner' || name === 'tonight') setTimeout(drawAltChart, 60);
+  if (name === 'tonight') { try { syncNightT(); } catch {} }
   if (name === 'projects') setTimeout(() => { try { renderProjects(); } catch {} }, 0);
   if (name === 'tools' && typeof exoLoad === 'function') setTimeout(() => { try { if (exoState === 'idle') exoLoad(); else { renderExo(); exoFind(); } } catch {} }, 0);
   if (name === 'tonight') setTimeout(() => { try { renderAi(); } catch {} }, 0);   // rig or filter changes made on Frame
@@ -7658,7 +7659,7 @@ function aiShow(p, rigMap, cached) {
   if (p.before?.length) html += `<h4>Before you start</h4><ul>${li(p.before)}</ul>`;
   if (p.during?.length) html += `<h4>During the night</h4><ul>${li(p.during)}</ul>`;
   if (p.after?.length) html += `<h4>Before you pack up</h4><ul>${li(p.after)}</ul>`;
-  html += '<div class="note" style="margin-top:6px">AI-made plan from the planner\'s numbers: check times on the Visibility chart.</div>';
+  html += '<div class="note" style="margin-top:6px">AI-made plan from the planner\'s numbers: check times on the Planner\'s Visibility chart.</div>';
   $('#aiOut').innerHTML = html;
 }
 $('#aiGo')?.addEventListener('click', aiRun);
@@ -7679,7 +7680,11 @@ $('#aiOut')?.addEventListener('click', (e) => {
   if (wk >= 0) { wishLoad(state.wish[wk].key, true); return; }
   $('#q').value = id; $('#searchForm').requestSubmit();
 });
-$('#night')?.addEventListener('change', () => { $('#aiOut').innerHTML = ''; $('#aiFrom').value = ''; $('#aiTo').value = ''; renderAi(); });
+// Tonight's own date box mirrors the Planner's (#night), which everything else reads
+const syncNightT = () => { const a = $('#night'), b = $('#nightT'); if (a && b && b.value !== a.value) b.value = a.value; };
+$('#nightT')?.addEventListener('change', (e) => { const a = $('#night'); if (e.target.value && a.value !== e.target.value) { a.value = e.target.value; a.dispatchEvent(new Event('change')); } });
+$('#night')?.addEventListener('input', syncNightT); setTimeout(syncNightT, 500); setInterval(syncNightT, 5000);
+$('#night')?.addEventListener('change', () => { syncNightT(); $('#aiOut').innerHTML = ''; $('#aiFrom').value = ''; $('#aiTo').value = ''; renderAi(); });
 setTimeout(aiCheck, 1500);
 
 /* ---------- ☁ Clouds now: EUMETSAT geostationary imagery around the site (WMS, CORS-free <img>) ---------- */
