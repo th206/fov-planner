@@ -570,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-29d</p>
+        <p class="note" id="appVersion">Version 2026-12-29e</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1905,8 +1905,8 @@ function parseCoords(q) {
   return null;
 }
 // SIMBAD in Strasbourg, with its official mirror at Harvard (CfA) as a fallback; the last host that worked is tried first
-const TAP_HOSTS = ['https://simbad.cds.unistra.fr', 'https://simbad.cfa.harvard.edu'];
-let tapFirst = (() => { try { const v = JSON.parse(localStorage.getItem('mrp.tap')); return v && Date.now() - v.t < 864e5 ? v.i : 0; } catch { return 0; } })();
+const TAP_HOSTS = ['https://simbad.cds.unistra.fr', 'https://simbad.idia.ac.za', 'https://simbad.cfa.harvard.edu'];   // Strasbourg, Cape Town (IDIA) and Harvard mirrors
+let tapFirst = (() => { try { const v = JSON.parse(localStorage.getItem('mrp.tap')); return v && Date.now() - v.t < 864e5 && v.i >= 0 && v.i < 3 ? v.i : 0; } catch { return 0; } })();
 async function tapOnce(host, adql, ms) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -1932,11 +1932,11 @@ async function tap(adql, ms = 15000) {
   // SIMBAD straight from this browser: Cloudflare (our server) cannot connect to it (error 525 / no answer, tested Dec 2026),
   // so /api/tap is only a last resort
   const direct = true;
-  const order = [tapFirst, 1 - tapFirst];
+  const order = [tapFirst, ...TAP_HOSTS.map((_, i) => i).filter((i) => i !== tapFirst)];
   let last;
   for (let k = 0; k < order.length; k++) {
     try {
-      const rows = await tapOnce(TAP_HOSTS[order[k]], adql, k === 0 ? Math.min(ms, 7000) : ms);
+      const rows = await tapOnce(TAP_HOSTS[order[k]], adql, k < order.length - 1 ? Math.min(ms, 7000) : ms);
       if (order[k] !== tapFirst) { tapFirst = order[k]; try { localStorage.setItem('mrp.tap', JSON.stringify({ i: tapFirst, t: Date.now() })); } catch {} }
       return rows;
     } catch (e) { last = e; }
