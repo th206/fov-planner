@@ -411,6 +411,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   #wxLinks a { color: var(--accent); }
   #fatal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 30px; text-align: center; color: var(--muted); }
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(720px, 94vw); }
+  .qldlg { width: min(1200px, 98vw); max-height: 96vh; overflow: auto; }
+  .qlcanvas { display: block; width: 100%; max-height: 64vh; object-fit: contain; background: #000; border-radius: 8px; margin: 6px 0; touch-action: none; cursor: ew-resize; }
+  .qlview { gap: 12px; flex-wrap: wrap; font-size: 13px; margin: 4px 0; }
+  .qlgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; font-size: 13px; }
+  .qlgrid label { display: flex; align-items: center; gap: 6px; } .qlgrid input[type=range] { flex: 1; min-width: 80px; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
   dialog th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px; }
@@ -570,7 +575,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-29f</p>
+        <p class="note" id="appVersion">Version 2026-12-30</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -716,6 +721,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <section data-tab="projects" class="card" id="projCard">
       <h2>My imaging projects <span class="note" id="projCount" style="text-transform:none;letter-spacing:0"></span></h2>
       <div id="projList"></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="icon" id="qlAny">🔭 Quick look at a stacked image</button></div>
       <div class="note" style="margin-top:8px">Track integration time per target and filter: add sessions by hand, from your FITS files, or by pasting file names. <b>Your files stay on your device</b>: only exposure times, filters and dates are read.</div>
       <input type="file" id="projFits" multiple hidden accept=".fit,.fits,.fts,.FIT,.FITS,.FTS">
       <input type="file" id="projFitsDir" hidden webkitdirectory>
@@ -1035,6 +1041,27 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   </main>
 </div>
 
+<dialog id="qlDlg" class="qldlg">
+  <div class="row" style="justify-content:space-between;align-items:center"><h3 id="qlTitle" style="margin:0">Quick look</h3><button type="button" class="icon ghost" id="qlClose">✕</button></div>
+  <div class="note" id="qlProj"></div>
+  <div class="row" style="margin:6px 0;gap:8px;flex-wrap:wrap"><label class="icon" style="cursor:pointer">Open a stacked FITS… <input type="file" id="qlFile" accept=".fit,.fits,.fts,.FIT,.FITS,.FTS" hidden></label><span class="note" id="qlMsg">From Siril, DeepSkyStacker, ASIAIR, PixInsight (saved as FITS)… Read on this device only; nothing is uploaded.</span></div>
+  <div class="note" id="qlInfo"></div>
+  <canvas id="qlCanvas" class="qlcanvas" aria-label="Stacked image preview"></canvas>
+  <div id="qlCtl" class="qlctl" hidden>
+    <div class="row qlview"><label><input type="radio" name="qlview" value="split" checked> Before / after <span class="note">(drag)</span></label><label><input type="radio" name="qlview" value="after"> After</label><label><input type="radio" name="qlview" value="before"> Before</label><label><input type="radio" name="qlview" value="model"> Background model</label></div>
+    <div class="qlgrid">
+      <label><input type="checkbox" id="qlBe" checked> Remove background gradient</label>
+      <label>Gradient shape <select id="qlDeg"><option value="1">Simple (linear)</option><option value="2" selected>Normal</option><option value="3">Complex</option></select></label>
+      <label><input type="checkbox" id="qlShowS"> Show sky samples</label>
+      <label><input type="checkbox" id="qlNeut" checked> Neutral background</label>
+      <label>Brightness <input type="range" id="qlBright" min="0.06" max="0.4" step="0.01" value="0.2"> <span id="qlBrightV">0.20</span></label>
+      <label>Black point <input type="range" id="qlBlack" min="1" max="5" step="0.1" value="2.8"> <span id="qlBlackV">2.8</span></label>
+      <label>Saturation <input type="range" id="qlSat" min="0" max="3" step="0.1" value="1.4"> <span id="qlSatV">1.4×</span></label>
+      <label>Trim edges <input type="range" id="qlTrim" min="0" max="10" step="1" value="2"> <span id="qlTrimV">2%</span></label>
+    </div>
+    <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="qlExport">Save as JPEG</button><span class="note">A quick look to judge your data, not a final edit: for that, use Siril, GraXpert or PixInsight. Green squares are sky samples used for the gradient, red ones were skipped (stars or nebula).</span></div>
+  </div>
+</dialog>
 <dialog id="coordDlg">
   <h2 style="margin-top:0">Coordinates for your capture software</h2>
   <div class="note">J2000 coordinates of the frame centre (and of every mosaic panel) with the rotation shown here. Type or paste them into the GoTo / target or plan screen of ASIAIR, N.I.N.A., Ekos or SharpCap, then plate-solve and centre.
@@ -8148,7 +8175,7 @@ function renderProjects(openId) {
       <div class="pops">${bestTxt}${seasTxt ? '<br>' + seasTxt : ''}</div>
       <datalist id="projFilterList">${fopts}</datalist>
       ${filters.length ? `<table><tr><th>Filter</th><th>Collected</th><th>Goal</th><th>Remaining</th></tr>${rows}</table>` : '<div class="note" style="margin:6px 0">No sessions yet: add your first below.</div>'}
-      <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button></div>
+      <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button><button type="button" data-pact="quicklook">🔭 Quick look</button></div>
       ${form}
       <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · rig</summary>
         <div style="margin:6px 0">${sess || '<span class="note">No sessions yet.</span>'}</div>
@@ -8281,6 +8308,7 @@ document.addEventListener('click', async (e) => {
     projAddSessions(p, pend.groups.map((g) => ({ ...g, filter: g.filter || fix(g.kind) })), pend.src);
   } else if (act === 'delsess') { p.sessions = p.sessions.filter((s) => s.id !== b.dataset.sid); saveStore(); projPlanMemo.clear(); renderProjects(p.id); }
   else if (act === 'delete') { if (!confirm(`Delete the project "${p.label}" and its ${p.sessions.length} sessions?`)) return; state.projects = state.projects.filter((x) => x !== p); saveStore(); projMark(); renderProjects(); }
+  else if (act === 'quicklook') { qlOpen(p.id); }
   else if (act === 'frame' || act === 'plan') {
     setTarget({ ...p.t }, p.size ? { ...p.size } : null, p.label);
     let rotated = false; for (const r of state.rigs) if (p.rots && r.id in p.rots && r.rot !== p.rots[r.id]) { r.rot = p.rots[r.id]; rotated = true; }
@@ -8307,6 +8335,188 @@ document.addEventListener('change', (e) => {
   else if (e.target.matches('[data-fgoal]')) { p.fgoals = p.fgoals || {}; const v = +e.target.value || 0; if (v) p.fgoals[e.target.dataset.fgoal] = v; else delete p.fgoals[e.target.dataset.fgoal]; saveStore(); renderProjects(p.id); }
 });
 $('#projBtn').addEventListener('click', () => { const p = projOf(state.target); if (p) { setTab('projects'); renderProjects(p.id); } else projNew(); });
+
+/* ---------- 🔭 Quick look: a stacked FITS in the browser — auto stretch, background extraction, neutral background,
+   saturation, before/after, JPEG export. Processing runs on a binned preview (≤ 2400 px), on this device only. ---------- */
+const QL = { img: null, proj: null, split: 0.5, base: null, proc: null, samples: null, model: null };
+async function qlLoad(file) {
+  const head = await file.slice(0, 2880 * 40).arrayBuffer(), h = parseFitsHeader(head), off = fitsDataOffset(head);
+  const W = h.NAXIS1, H = h.NAXIS2, bp = h.BITPIX, bz = h.BZERO || 0, bs = h.BSCALE ?? 1, nb = Math.abs(bp) / 8;
+  if (!(W > 0 && H > 0)) throw new Error('this FITS has no image in its first part');
+  const planes = h.NAXIS >= 3 ? (h.NAXIS3 || 1) : 1, bayer = planes === 1 && /^[RGB]{4}$/i.test(String(h.BAYERPAT || '').trim()) ? String(h.BAYERPAT).trim().toUpperCase() : null;
+  const C = planes >= 3 || bayer ? 3 : 1;
+  const rdr = bp === 8 ? (dv, i) => dv.getUint8(i) : bp === 16 ? (dv, i) => dv.getInt16(i * 2) : bp === 32 ? (dv, i) => dv.getInt32(i * 4)
+    : bp === -32 ? (dv, i) => dv.getFloat32(i * 4) : bp === -64 ? (dv, i) => dv.getFloat64(i * 8) : null;
+  if (!rdr) throw new Error(`unsupported BITPIX ${bp}`);
+  if (off + W * H * planes * nb > file.size) throw new Error('the file is truncated');
+  const small = (navigator.deviceMemory && navigator.deviceMemory <= 4) || Math.min(screen.width, screen.height) < 700;
+  let step = Math.max(1, Math.ceil(Math.max(W, H) / (small ? 1600 : 2400))); if (bayer && step % 2) step++;
+  const w = Math.floor(W / step), hh = Math.floor(H / step), topDown = String(h.ROWORDER || '').toUpperCase().startsWith('TOP');
+  const ch = Array.from({ length: C }, () => new Float32Array(w * hh));
+  const rowBytes = W * nb;
+  for (let y = 0; y < hh; y++) {
+    const oy = topDown ? y : hh - 1 - y;
+    for (let p = 0; p < (bayer ? 1 : C); p++) {
+      const start = off + (p * H + y * step) * rowBytes, dv = new DataView(await file.slice(start, start + rowBytes * step).arrayBuffer());
+      if (!bayer) {
+        const out = ch[p];
+        for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let yy = 0; yy < step; yy++) for (let xx = 0; xx < step; xx++) { const v = bz + bs * rdr(dv, yy * W + x * step + xx); if (Number.isFinite(v)) { s += v; n++; } } out[oy * w + x] = n ? s / n : 0; }
+      } else {   // superpixel debayer inside each binned block
+        for (let x = 0; x < w; x++) { const acc = [0, 0, 0], cnt = [0, 0, 0];
+          for (let yy = 0; yy < step; yy++) for (let xx = 0; xx < step; xx++) {
+            // FITS rows count from the bottom unless top-down; the pattern refers to the first row stored
+            const col = bayer[((yy + y * step) % 2) * 2 + ((xx + x * step) % 2)], k = col === 'R' ? 0 : col === 'G' ? 1 : 2;
+            acc[k] += bz + bs * rdr(dv, yy * W + x * step + xx); cnt[k]++; }
+          for (let k = 0; k < 3; k++) ch[k][oy * w + x] = cnt[k] ? acc[k] / cnt[k] : 0; }
+      }
+    }
+    if (y % 64 === 0) { $('#qlMsg').textContent = `Reading… ${Math.round(y / hh * 100)}%`; await new Promise((r) => setTimeout(r, 0)); }
+  }
+  // normalise all channels together to 0…1 (robust top end: hot pixels don't squash the range)
+  const smp = []; for (const c of ch) for (let i = 0; i < c.length; i += Math.max(1, Math.floor(c.length / 60000))) smp.push(c[i]);
+  smp.sort((a, b) => a - b);
+  const lo = smp[0], hi = Math.max(smp[Math.floor(smp.length * 0.99999)] || smp[smp.length - 1], lo + 1e-9);
+  for (const c of ch) for (let i = 0; i < c.length; i++) c[i] = Math.min(1, Math.max(0, (c[i] - lo) / (hi - lo)));
+  return { w, h: hh, C, ch, hdr: h, W, H, step, bayer, name: file.name };
+}
+function qlStats(a, stride = 7) {   // median and MAD (normalised) of a sample
+  const s = []; for (let i = 0; i < a.length; i += stride) s.push(a[i]); s.sort((x, y) => x - y);
+  const med = s[s.length >> 1]; const d = s.map((v) => Math.abs(v - med)).sort((x, y) => x - y);
+  return { med, mad: 1.4826 * d[d.length >> 1] || 1e-6 };
+}
+function qlCrop(img, pct) {   // trim stacking edges
+  const dx = Math.round(img.w * pct / 100), dy = Math.round(img.h * pct / 100), w = img.w - 2 * dx, h = img.h - 2 * dy;
+  if (!dx && !dy) return img;
+  const ch = img.ch.map((c) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) o.set(c.subarray((y + dy) * img.w + dx, (y + dy) * img.w + dx + w), y * w); return o; });
+  return { ...img, w, h, ch };
+}
+function qlSolve(A, b) {   // least squares by normal equations + Gaussian elimination (≤ 10 terms)
+  const n = A[0].length, M = Array.from({ length: n }, () => new Float64Array(n + 1));
+  for (let r = 0; r < A.length; r++) for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i][j] += A[r][i] * A[r][j]; M[i][n] += A[r][i] * b[r]; }
+  for (let i = 0; i < n; i++) { let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k; [M[i], M[p]] = [M[p], M[i]];
+    if (Math.abs(M[i][i]) < 1e-12) continue; for (let k = 0; k < n; k++) if (k !== i) { const f = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; } }
+  return M.map((r, i) => (Math.abs(r[i]) < 1e-12 ? 0 : r[n] / r[i]));
+}
+const qlTerms = (x, y, deg) => { const t = []; for (let i = 0; i <= deg; i++) for (let j = 0; j <= deg - i; j++) t.push(x ** i * y ** j); return t; };
+function qlBackground(img, deg) {   // sky samples on a grid, skipping cells with stars or nebula, fitted with a 2-D polynomial per channel
+  const GX = 16, GY = Math.max(6, Math.round(16 * img.h / img.w)), cw = img.w / GX, chh = img.h / GY, cells = [];
+  const lum = (i) => img.ch.reduce((a, c) => a + c[i], 0) / img.C;
+  for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) {
+    const vals = img.ch.map(() => []), lv = [];
+    for (let y = Math.floor(gy * chh); y < Math.floor((gy + 1) * chh); y += 2) for (let x = Math.floor(gx * cw); x < Math.floor((gx + 1) * cw); x += 2) {
+      const i = y * img.w + x; lv.push(lum(i)); img.ch.forEach((c, k) => vals[k].push(c[i])); }
+    if (!lv.length) continue;
+    const med = (a) => { const s = a.slice().sort((p, q) => p - q); return s[Math.floor(s.length * 0.4)]; };   // a little below the median: stars pull it up
+    cells.push({ x: (gx + 0.5) / GX * 2 - 1, y: (gy + 0.5) / GY * 2 - 1, px: (gx + 0.5) * cw, py: (gy + 0.5) * chh, l: med(lv), v: vals.map(med), ok: true });
+  }
+  // reject the brightest cells (target, bright stars), then cells far from the first fit
+  const ls = cells.map((c) => c.l).sort((a, b) => a - b), m = ls[ls.length >> 1], mad = 1.4826 * ls.map((v) => Math.abs(v - m)).sort((a, b) => a - b)[ls.length >> 1] || 1e-6;
+  for (const c of cells) if (c.l > m + 2.5 * mad) c.ok = false;
+  let coef = null;
+  for (let it = 0; it < 2; it++) {
+    const use = cells.filter((c) => c.ok); if (use.length < 6) break;
+    const A = use.map((c) => qlTerms(c.x, c.y, deg));
+    coef = img.ch.map((_, k) => qlSolve(A, use.map((c) => c.v[k])));
+    const res = use.map((c) => c.l - img.ch.reduce((a, _, k) => a + qlTerms(c.x, c.y, deg).reduce((s, t, j) => s + t * coef[k][j], 0), 0) / img.C);
+    const sd = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / res.length) || 1e-6;
+    use.forEach((c, i) => { if (res[i] > 2 * sd) c.ok = false; });
+  }
+  return { cells, coef, deg };
+}
+function qlProcess() {
+  if (!QL.img) return;
+  const o = { be: $('#qlBe').checked, deg: +$('#qlDeg').value, neut: $('#qlNeut').checked, bright: +$('#qlBright').value, black: +$('#qlBlack').value, sat: +$('#qlSat').value, trim: +$('#qlTrim').value };
+  const src = qlCrop(QL.img, o.trim), w = src.w, h = src.h, C = src.C;
+  let ch = src.ch.map((c) => Float32Array.from(c)), bg = null;
+  if (o.be) {
+    bg = qlBackground(src, o.deg);
+    if (bg.coef) {
+      // the model on a coarse grid, interpolated: fast enough for every slider move
+      const model = ch.map(() => new Float32Array(w * h));
+      for (let y = 0; y < h; y++) { const ny = (y + 0.5) / h * 2 - 1;
+        for (let x = 0; x < w; x++) { const t = qlTerms((x + 0.5) / w * 2 - 1, ny, o.deg); for (let k = 0; k < C; k++) { let s = 0; for (let j = 0; j < t.length; j++) s += t[j] * bg.coef[k][j]; model[k][y * w + x] = s; } } }
+      for (let k = 0; k < C; k++) { const ped = qlStats(model[k], 31).med; for (let i = 0; i < w * h; i++) ch[k][i] = Math.max(0, ch[k][i] - model[k][i] + ped); }
+      QL.model = { model, w, h };
+    }
+  } else QL.model = null;
+  if (o.neut && C === 3) {   // equal sky level in R, G and B
+    const meds = ch.map((c) => qlStats(c).med), target = Math.max(...meds);
+    for (let k = 0; k < 3; k++) { const d = target - meds[k]; for (let i = 0; i < w * h; i++) ch[k][i] = Math.min(1, ch[k][i] + d); }
+  }
+  QL.samples = bg;
+  QL.base = qlStretch(src.ch, w, h, { bright: 0.22, black: 2.8, sat: 1 });
+  QL.proc = qlStretch(ch, w, h, o);
+  QL.dims = { w, h };
+  qlDraw();
+}
+function qlStretch(ch, w, h, o) {   // linked auto stretch (midtones transfer), then saturation
+  const C = ch.length, lumS = new Float32Array(Math.ceil(w * h / 5)); for (let i = 0, j = 0; i < w * h; i += 5, j++) { let s = 0; for (let k = 0; k < C; k++) s += ch[k][i]; lumS[j] = s / C; }
+  const { med, mad } = qlStats(lumS, 1), c0 = Math.max(0, med - o.black * mad), m = mtf(o.bright, Math.max(1e-6, (med - c0) / (1 - c0)));
+  const lut = new Uint8ClampedArray(4096); for (let i = 0; i < 4096; i++) lut[i] = 255 * mtf(m, Math.max(0, (i / 4095 - c0) / (1 - c0)));
+  const id = new ImageData(w, h), px = id.data, sat = o.sat;
+  for (let i = 0; i < w * h; i++) {
+    const r = lut[(ch[0][i] * 4095) | 0], g = C === 3 ? lut[(ch[1][i] * 4095) | 0] : r, b = C === 3 ? lut[(ch[2][i] * 4095) | 0] : r;
+    if (C === 3 && sat !== 1) { const L = (r + g + b) / 3; px[i * 4] = L + (r - L) * sat; px[i * 4 + 1] = L + (g - L) * sat; px[i * 4 + 2] = L + (b - L) * sat; }
+    else { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; }
+    px[i * 4 + 3] = 255;
+  }
+  return id;
+}
+function qlDraw() {
+  const cv = $('#qlCanvas'); if (!QL.proc) return;
+  const { w, h } = QL.dims; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d'), view = document.querySelector('[name=qlview]:checked')?.value || 'split';
+  if (view === 'model' && QL.model) {
+    const { model } = QL.model, id = new ImageData(w, h), C = model.length;
+    let lo = Infinity, hi = -Infinity; for (const c of model) for (let i = 0; i < c.length; i += 13) { lo = Math.min(lo, c[i]); hi = Math.max(hi, c[i]); }
+    for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) id.data[i * 4 + k] = 255 * (model[C === 3 ? k : 0][i] - lo) / (hi - lo || 1);
+    for (let i = 0; i < w * h; i++) id.data[i * 4 + 3] = 255;
+    ctx.putImageData(id, 0, 0);
+  } else {
+    ctx.putImageData(QL.proc, 0, 0);
+    if (view === 'split') { const sx = Math.round(w * QL.split); ctx.putImageData(QL.base, 0, 0, 0, 0, sx, h);
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1, w / 800); ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+      ctx.font = `${Math.round(w / 60)}px sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText('before', Math.max(4, sx - w / 12), w / 50); ctx.fillText('after', sx + w / 120, w / 50); }
+    if (view === 'before') ctx.putImageData(QL.base, 0, 0);
+  }
+  if ($('#qlShowS').checked && QL.samples) for (const c of QL.samples.cells) { ctx.strokeStyle = c.ok ? '#6f6' : '#f66'; ctx.lineWidth = Math.max(1, w / 900); const r = w / 160; ctx.strokeRect(c.px - r, c.py - r, 2 * r, 2 * r); }
+}
+async function qlOpen(projId) {
+  QL.proj = projId ? state.projects.find((p) => p.id === projId) : null;
+  const p = QL.proj, tot = p ? projTotals(p).tot : 0;
+  $('#qlTitle').textContent = p ? `Quick look · ${p.label}` : 'Quick look';
+  $('#qlProj').innerHTML = p ? `Project: <b>${fmtHM(tot)}</b> collected${projGoal(p) ? ` of ${projGoal(p)} h` : ''}.` : '';
+  $('#qlDlg').showModal(); track('quicklook/open');
+}
+$('#qlFile')?.addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#qlMsg').textContent = 'Reading…';
+  try {
+    QL.img = await qlLoad(f);
+    const h = QL.img.hdr, n = +(h.STACKCNT || h.NCOMBINE || h.NSUBS || 0), live = +(h.LIVETIME || 0) || (n && +h.EXPTIME ? n * h.EXPTIME : +h.EXPTIME > 600 ? +h.EXPTIME : 0);
+    $('#qlInfo').innerHTML = `${esc(f.name)} · ${QL.img.W}×${QL.img.H}${QL.img.bayer ? ` · colour (${QL.img.bayer}, debayered)` : QL.img.C === 3 ? ' · colour' : ' · mono'}`
+      + (QL.img.step > 1 ? ` · previewed at ${QL.img.w}×${QL.img.h}` : '') + (n ? ` · header: ${n} subs` : '') + (live ? ` · ${fmtHM(live)} integration` : '');
+    $('#qlMsg').textContent = ''; $('#qlCtl').hidden = false; qlProcess(); track('quicklook/load');
+  } catch (err) { $('#qlMsg').textContent = 'Could not read this file: ' + (err.message || err); }
+});
+let qlT = null;
+$('#qlCtl')?.addEventListener('input', (e) => {
+  if (e.target.name === 'qlview' || e.target.id === 'qlShowS') { qlDraw(); return; }
+  for (const [id, f] of [['qlBright', (v) => v.toFixed(2)], ['qlBlack', (v) => v.toFixed(1)], ['qlSat', (v) => v.toFixed(1) + '×'], ['qlTrim', (v) => v + '%']]) $('#' + id + 'V').textContent = f(+$('#' + id).value);
+  clearTimeout(qlT); qlT = setTimeout(qlProcess, 120);
+});
+{ const cv = $('#qlCanvas'); let drag = false;
+  const at = (e) => { const r = cv.getBoundingClientRect(); QL.split = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); qlDraw(); };
+  cv?.addEventListener('pointerdown', (e) => { if ((document.querySelector('[name=qlview]:checked')?.value || 'split') !== 'split') return; drag = true; cv.setPointerCapture(e.pointerId); at(e); });
+  cv?.addEventListener('pointermove', (e) => { if (drag) at(e); });
+  cv?.addEventListener('pointerup', () => { drag = false; }); }
+$('#qlExport')?.addEventListener('click', () => {
+  if (!QL.proc) return;
+  const c = document.createElement('canvas'); c.width = QL.dims.w; c.height = QL.dims.h; c.getContext('2d').putImageData(QL.proc, 0, 0);
+  c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (QL.proj?.label || QL.img.name.replace(/\.[^.]+$/, '')).replace(/[^\w\-]+/g, '_') + '-quicklook.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); track('quicklook/export'); }, 'image/jpeg', 0.92);
+});
+$('#qlClose')?.addEventListener('click', () => $('#qlDlg').close());
+$('#qlAny')?.addEventListener('click', () => qlOpen(null));
 
 // Contact links: the address is put together only when tapped, so it is not sitting in the page for spam robots
 document.addEventListener('click', (e) => {
