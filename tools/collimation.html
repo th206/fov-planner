@@ -69,6 +69,15 @@
   </div>
   <div id="status">Not started</div>
 
+  <div id="hw" hidden>
+    <h2>Camera</h2>
+    <div class="row" id="focusRow"><label>Focus</label><input type="range" id="focus"><input type="number" class="num" id="focusV" aria-label="Focus value"></div>
+    <div class="row" id="focusAutoRow"><label>Auto focus</label><input type="checkbox" id="focusAuto"></div>
+    <div class="row" id="expRow"><label>Exposure</label><input type="range" id="exp"><input type="number" class="num" id="expV" aria-label="Exposure value"></div>
+    <div class="row" id="expAutoRow"><label>Auto exposure</label><input type="checkbox" id="expAuto"></div>
+    <div class="note" id="hwMsg" style="margin-top:4px"></div>
+  </div>
+
   <h2>Optical centre</h2>
   <div class="btns">
     <button id="calBtn" title="Find the true centre by rotating the camera 180° in the focuser">Calibrate by rotation</button>
@@ -144,11 +153,12 @@
   // A slider and a number box showing the same value. The box may be finer than the slider's steps;
   // the typed value is what's used. Values apply while typing, and are tidied up on Enter or leaving the box.
   function linkPair(rng, num, get, set) {
-    const lo = +num.min, hi = +num.max;
-    const show = () => { rng.value = get(); num.value = +get().toFixed(2); };
-    rng.addEventListener("input", () => { set(+rng.value); num.value = +get().toFixed(2); });
-    num.addEventListener("input", () => { const v = num.valueAsNumber; if (v >= lo && v <= hi) { set(v); rng.value = v; } });
-    num.addEventListener("change", () => { const v = num.valueAsNumber; if (Number.isFinite(v)) set(Math.min(hi, Math.max(lo, v))); show(); });
+    const lim = v => Math.min(+num.max, Math.max(+num.min, v));   // read each time: the camera sets its own limits
+    const txt = () => +get().toFixed(+num.step < 0.01 ? 4 : 2);
+    const show = () => { rng.value = get(); num.value = txt(); };
+    rng.addEventListener("input", () => { set(+rng.value); num.value = txt(); });
+    num.addEventListener("input", () => { const v = num.valueAsNumber; if (Number.isFinite(v) && v === lim(v)) { set(v); rng.value = v; } });
+    num.addEventListener("change", () => { const v = num.valueAsNumber; if (Number.isFinite(v)) set(lim(v)); show(); });
     num.addEventListener("keydown", e => { if (e.key === "Enter") num.blur(); });
     show();
     return show;
@@ -192,6 +202,61 @@
   buildRings();
   $("resetAll").onclick = () => { try { localStorage.removeItem(KEY); } catch {} location.reload(); };
 
+  // ---------- camera hardware: focus and exposure (only where the browser and camera offer them) ----------
+  const HW = [
+    { id: "focus", name: "focus",    val: "focusDistance", mode: "focusMode",    v: 0, ok: false },
+    { id: "exp",   name: "exposure", val: "exposureTime",  mode: "exposureMode", v: 0, ok: false },
+  ];
+  let hwTrack = null;
+  HW.forEach(c => {
+    // send only the newest value while the camera is still busy with the last one
+    let busy = false, next = null;
+    c.send = async (auto) => {
+      next = { auto, v: c.v }; if (busy) return; busy = true;
+      while (next && hwTrack) {
+        const n = next, t = hwTrack; next = null;
+        try {
+          if (c.modes.includes(n.auto ? "continuous" : "manual")) await t.applyConstraints({ advanced: [{ [c.mode]: n.auto ? "continuous" : "manual" }] });
+          if (!n.auto) await t.applyConstraints({ advanced: [{ [c.mode]: c.modes.includes("manual") ? "manual" : undefined, [c.val]: n.v }] });
+          if (t === hwTrack) hwNote();
+        } catch (e) { if (t === hwTrack) $("hwMsg").textContent = `The camera refused that ${c.name} setting (${e.message || e.name}).`; }
+      }
+      next = null; busy = false;
+    };
+    $(c.id).min = 0; $(c.id + "V").min = 0;
+    c.show = linkPair($(c.id), $(c.id + "V"), () => c.v, v => { c.v = v; $(c.id + "Auto").checked = false; c.send(false); });
+    $(c.id + "Auto").addEventListener("change", e => {
+      if (!e.target.checked) { const now = hwTrack?.getSettings()[c.val]; if (Number.isFinite(now)) c.v = now; c.show(); }   // hold where auto left it
+      c.send(e.target.checked);
+    });
+  });
+  function hwNote() {
+    const no = HW.filter(c => !c.ok).map(c => c.name).join(" or ");
+    $("hwMsg").textContent = no ? `This browser and camera don't offer ${no} control here. On a computer, Chrome or Edge is the most likely to; otherwise use the camera maker's app.` : "";
+  }
+  async function setupHardware(track) {
+    hwTrack = track; HW.forEach(c => { c.ok = false; });
+    let caps = {};
+    for (let i = 0; i < 8; i++) {   // some browsers list these a moment after the camera starts
+      try { caps = track.getCapabilities?.() || {}; } catch { caps = {}; }
+      if (caps.focusDistance || caps.exposureTime) break;
+      await new Promise(done => setTimeout(done, 250));
+      if (hwTrack !== track) return;
+    }
+    const now = track.getSettings();
+    HW.forEach(c => {
+      const k = caps[c.val]; c.modes = caps[c.mode] || [];
+      c.ok = !!k && k.max > k.min;
+      $(c.id + "Row").hidden = !c.ok; $(c.id + "AutoRow").hidden = !(c.ok && c.modes.includes("continuous"));
+      if (!c.ok) return;
+      for (const el of [$(c.id), $(c.id + "V")]) { el.min = k.min; el.max = k.max; el.step = k.step > 0 ? k.step : (k.max - k.min) / 200; }
+      c.v = Number.isFinite(now[c.val]) ? now[c.val] : k.min;
+      $(c.id + "Auto").checked = now[c.mode] === "continuous";
+      c.show();
+    });
+    hwNote(); $("hw").hidden = false;
+  }
+
   // ---------- camera ----------
   async function listCams() {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
@@ -226,8 +291,10 @@
       status(`${stream.getVideoTracks()[0].label || "Camera"} · ${srcW}×${srcH}. If your camera offers several sizes, the full-sensor one keeps the calibrated centre valid.`);
       layout();
     };
+    setupHardware(stream.getVideoTracks()[0]);
   }
   function stopCam() {
+    hwTrack = null; $("hw").hidden = true;
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; video.srcObject = null; setRunning(false);
     if (frozen) { frozen = false; $("freeze").textContent = "Freeze"; }
