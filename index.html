@@ -570,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-24</p>
+        <p class="note" id="appVersion">Version 2026-12-29</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1982,6 +1982,23 @@ function catName(q) {
   const pre = { lbn: 'LBN', ldn: 'LDN', vdb: 'vdB', arp: 'Arp', hcg: 'HCG', abell: 'Abell', ced: 'Ced', m: 'M', ngc: 'NGC', ic: 'IC', b: 'B', barnard: 'B' }[p];
   return p === 'sh2' ? `Sh2-${m[2]}` : `${pre} ${m[2]}`;
 }
+let ongcMap = null;
+async function ongcLookup(q) {   // NGC/IC number or common name → a catalog object, from /data/ongc.txt (loaded once, ~200 kB)
+  if (!ongcMap) {
+    const r = await fetch('/data/ongc.txt'); if (!r.ok) return null;
+    ongcMap = new Map();
+    for (const ln of (await r.text()).split('\n')) {
+      if (!ln || ln[0] === '#') continue;
+      const [nm, t, ra, dec, maj, mn, pa, mag, cn] = ln.split('|'), m = nm.match(/^(NGC|IC)0*(\d+)(.*)$/); if (!m) continue;
+      const id = `${m[1]} ${m[2]}${m[3] ? ' ' + m[3].trim() : ''}`, names = (cn || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const o = { id, name: names[0] || '', alt: names.slice(1).join(' · '), t, ra: +ra, dec: +dec, maj: +maj || +mn || 1, min: +mn || +maj || 1, pa: pa === '' ? 0 : +pa, mag: mag === '' ? null : +mag };
+      ongcMap.set(`${m[1]}${m[2]}${m[3]}`.toUpperCase(), o);
+      for (const n of names) if (!ongcMap.has(n.toLowerCase())) ongcMap.set(n.toLowerCase(), o);
+    }
+  }
+  const m = String(q).trim().match(/^(NGC|IC|I)\s*-?\s*0*(\d{1,4})\s*([A-Z]?)$/i);
+  return m ? ongcMap.get(`${/^n/i.test(m[1]) ? 'NGC' : 'IC'}${m[2]}${m[3]}`.toUpperCase()) || null : ongcMap.get(String(q).trim().toLowerCase()) || null;
+}
 async function search(q) {
   if (!q.trim()) return;
   q = catName(q);   // 'sh2 240' would otherwise read as coordinates
@@ -2010,8 +2027,10 @@ async function search(q) {
       st.className = ''; st.textContent = e.offline ? 'SIMBAD is not responding, so this came from the built-in catalog (no magnitude details).' : '';
       return;
     }
+    // the full NGC + IC (OpenNGC, ~12,000 objects) from this site itself: works however SIMBAD is doing
+    try { const o = await ongcLookup(q); if (o) { showCatalogTarget(o, false); st.className = ''; st.textContent = e.offline ? 'SIMBAD is not responding, so this came from the OpenNGC catalog on this site.' : ''; return; } } catch {}
     st.className = 'err'; st.textContent = (e.message || 'Lookup failed — check the name or your connection.')
-      + (e.offline ? ' Catalog names like M 31, NGC 925 or Sh2-155 still work while SIMBAD is down.' : '');
+      + (e.offline ? ' NGC and IC numbers, Messier, Caldwell and Sharpless names still work while SIMBAD is down.' : '');
   }
 }
 
