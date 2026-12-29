@@ -29,6 +29,7 @@
   .row label { flex:0 0 78px; color:var(--muted); }
   .row input[type=range] { flex:1; min-width:0; accent-color: var(--accent); }
   .row input[type=number] { width:72px; background:#0b0f18; color:var(--fg); border:1px solid #333; border-radius:5px; padding:3px 5px; }
+  .row input[type=number].num { flex:0 0 62px; width:62px; text-align:right; font-variant-numeric: tabular-nums; }
   .row .val { width:44px; text-align:right; font-variant-numeric: tabular-nums; color:var(--muted); }
   select, button { background:#0b0f18; color:var(--fg); border:1px solid #33405a; border-radius:6px; padding:5px 9px; font:inherit; }
   select { width:100%; }
@@ -74,8 +75,8 @@
     <button id="resetCentre">Image centre</button>
   </div>
   <div id="calMsg" hidden></div>
-  <div class="row"><label>Centre X</label><input type="number" id="cx" step="0.1"><span class="val">%</span></div>
-  <div class="row"><label>Centre Y</label><input type="number" id="cy" step="0.1"><span class="val">%</span></div>
+  <div class="row"><label>Centre X</label><input type="number" id="cx" min="0" max="100" step="0.01"><span class="val">%</span></div>
+  <div class="row"><label>Centre Y</label><input type="number" id="cy" min="0" max="100" step="0.01"><span class="val">%</span></div>
   <details><summary>Have a calibration code from your camera's maker?</summary>
     <div class="txt">Some cameras (e.g. OCAL) come with a per-unit centre in sensor pixels. Enter it with the sensor size it refers to:
       <div class="row"><label>Code X / Y</label><input type="number" id="codeX" placeholder="x"><input type="number" id="codeY" placeholder="y"></div>
@@ -85,13 +86,13 @@
 
   <h2>Circles (radius, % of image height)</h2>
   <div id="rings"></div>
-  <div class="row"><label>Line width</label><input type="range" id="lw" min="1" max="6" step="0.5"><span class="val" id="lwV"></span></div>
+  <div class="row"><label>Line width</label><input type="range" id="lw" min="1" max="6" step="0.5"><input type="number" class="num" id="lwV" min="1" max="6" step="0.5" aria-label="Line width value"></div>
   <div class="row"><label>Crosshair</label><input type="checkbox" id="xhair"><label style="flex:0 0 auto">Centre dot</label><input type="checkbox" id="dot"></div>
 
   <h2>View</h2>
-  <div class="row"><label>Zoom</label><input type="range" id="zoom" min="1" max="6" step="0.1"><span class="val" id="zoomV"></span></div>
-  <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.3" max="3" step="0.05"><span class="val" id="brightV"></span></div>
-  <div class="row"><label>Contrast</label><input type="range" id="contrast" min="0.3" max="3" step="0.05"><span class="val" id="contrastV"></span></div>
+  <div class="row"><label>Zoom</label><input type="range" id="zoom" min="1" max="6" step="0.1"><input type="number" class="num" id="zoomV" min="1" max="6" step="0.1" aria-label="Zoom value"></div>
+  <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.3" max="3" step="0.05"><input type="number" class="num" id="brightV" min="0.3" max="3" step="0.01" aria-label="Brightness value"></div>
+  <div class="row"><label>Contrast</label><input type="range" id="contrast" min="0.3" max="3" step="0.05"><input type="number" class="num" id="contrastV" min="0.3" max="3" step="0.01" aria-label="Contrast value"></div>
   <div class="row"><label>Rotate 180°</label><input type="checkbox" id="rot"><label style="flex:0 0 auto">Mirror</label><input type="checkbox" id="mirror"></div>
   <div class="btns" style="margin-top:8px">
     <button id="freeze">Freeze</button>
@@ -140,22 +141,29 @@
   let stream = null, srcW = 0, srcH = 0, frozen = false, usingTest = false;
 
   // ---------- controls ----------
-  function bindRange(id, key, fmt = v => v) {
-    const el = $(id), out = $(id + "V");
-    el.value = S[key];
-    const upd = () => { S[key] = parseFloat(el.value); if (out) out.textContent = fmt(S[key]); save(); layout(); };
-    el.addEventListener("input", upd); if (out) out.textContent = fmt(S[key]);
+  // A slider and a number box showing the same value. The box may be finer than the slider's steps;
+  // the typed value is what's used. Values apply while typing, and are tidied up on Enter or leaving the box.
+  function linkPair(rng, num, get, set) {
+    const lo = +num.min, hi = +num.max;
+    const show = () => { rng.value = get(); num.value = +get().toFixed(2); };
+    rng.addEventListener("input", () => { set(+rng.value); num.value = +get().toFixed(2); });
+    num.addEventListener("input", () => { const v = num.valueAsNumber; if (v >= lo && v <= hi) { set(v); rng.value = v; } });
+    num.addEventListener("change", () => { const v = num.valueAsNumber; if (Number.isFinite(v)) set(Math.min(hi, Math.max(lo, v))); show(); });
+    num.addEventListener("keydown", e => { if (e.key === "Enter") num.blur(); });
+    show();
+    return show;
   }
+  const bindRange = (id, key) => linkPair($(id), $(id + "V"), () => S[key], v => { S[key] = v; save(); layout(); });
   function bindCheck(id, key) {
     const el = $(id); el.checked = S[key];
     el.addEventListener("change", () => { S[key] = el.checked; save(); layout(); });
   }
-  bindRange("lw", "lw"); bindRange("zoom", "zoom", v => v.toFixed(1) + "×");
-  bindRange("bright", "bright", v => v.toFixed(2)); bindRange("contrast", "contrast", v => v.toFixed(2));
+  bindRange("lw", "lw"); const showZoom = bindRange("zoom", "zoom");
+  bindRange("bright", "bright"); bindRange("contrast", "contrast");
   bindCheck("xhair", "xhair"); bindCheck("dot", "dot"); bindCheck("rot", "rot"); bindCheck("mirror", "mirror");
 
   const cxEl = $("cx"), cyEl = $("cy");
-  const syncCentre = () => { cxEl.value = (S.fx * 100).toFixed(1); cyEl.value = (S.fy * 100).toFixed(1); };
+  const syncCentre = () => { cxEl.value = (S.fx * 100).toFixed(2); cyEl.value = (S.fy * 100).toFixed(2); };
   syncCentre();
   cxEl.addEventListener("input", () => { S.fx = Math.min(1, Math.max(0, (+cxEl.value || 0) / 100)); save(); layout(); });
   cyEl.addEventListener("input", () => { S.fy = Math.min(1, Math.max(0, (+cyEl.value || 0) / 100)); save(); layout(); });
@@ -173,11 +181,11 @@
       row.innerHTML = `<input type="checkbox" ${ring.on ? "checked" : ""}>
         <input type="color" value="${ring.color}">
         <input type="range" min="0.5" max="60" step="0.25" value="${ring.r}">
-        <span class="val">${ring.r}</span>`;
-      const [chk, col, rng, val] = row.children;
+        <input type="number" class="num" min="0.5" max="60" step="0.05" aria-label="Circle radius, % of image height">`;
+      const [chk, col, rng, num] = row.children;
       chk.onchange = () => { ring.on = chk.checked; save(); draw(); };
       col.oninput = () => { ring.color = col.value; save(); draw(); };
-      rng.oninput = () => { ring.r = +rng.value; val.textContent = ring.r; save(); draw(); };
+      linkPair(rng, num, () => ring.r, v => { ring.r = v; save(); draw(); });
       box.appendChild(row);
     });
   }
@@ -346,7 +354,7 @@
   stage.addEventListener("wheel", e => {
     e.preventDefault();
     S.zoom = Math.min(6, Math.max(1, S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-    $("zoom").value = S.zoom; $("zoomV").textContent = S.zoom.toFixed(1) + "×"; save(); layout();
+    showZoom(); save(); layout();
   }, { passive: false });
   addEventListener("resize", layout);
   navigator.mediaDevices?.addEventListener?.("devicechange", listCams);
