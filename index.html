@@ -570,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-29e</p>
+        <p class="note" id="appVersion">Version 2026-12-29f</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1929,9 +1929,13 @@ async function tapProxy(adql, ms) {
   } finally { clearTimeout(timer); }
 }
 async function tap(adql, ms = 15000) {
-  // SIMBAD straight from this browser: Cloudflare (our server) cannot connect to it (error 525 / no answer, tested Dec 2026),
-  // so /api/tap is only a last resort
-  const direct = true;
+  // Our server first: it reaches SIMBAD's Cape Town mirror (Strasbourg refuses Cloudflare, error 525) and caches answers
+  // for a week. If it fails, ask SIMBAD directly from this browser, and keep doing that first for a day.
+  let direct = false; try { direct = Date.now() - (+localStorage.getItem('mrp.tapdirect') || 0) < 864e5; } catch {}
+  if (TAP_PROXY && !direct) {
+    try { return await tapProxy(adql, Math.max(ms, 20000)); }
+    catch { try { localStorage.setItem('mrp.tapdirect', String(Date.now())); } catch {} }
+  }
   const order = [tapFirst, ...TAP_HOSTS.map((_, i) => i).filter((i) => i !== tapFirst)];
   let last;
   for (let k = 0; k < order.length; k++) {
