@@ -24,6 +24,7 @@ export default {
       if (p === '/api/exo') return await exoList(req, ctx);
       if (p === '/api/parent') return await parentBody(url, ctx);
       if (p === '/api/tap/test') return await tapTest();
+      if (p === '/api/name') return await nedName(url, ctx);
       if (p === '/api/tap') return await tapProxy(req, ctx);
       if (p === '/api/where') {   // the visitor's approximate location from Cloudflare (city level), for a sensible first-visit site; not stored
         const c = req.cf || {};
@@ -381,6 +382,8 @@ async function tapTest() {
     } catch (e) { out[`${host} ${k}`] = { error: e.name === 'AbortError' ? 'timed out after 8 s' : String(e.message || e), ms: Date.now() - t0 }; }
     finally { clearTimeout(tm); }
   }
+  try { const t0 = Date.now(), r = await nedName(new URL('https://x/api/name?n=NGC%202158'), null); out['NED (Caltech) NGC 2158'] = { status: r.status, ms: Date.now() - t0, reply: (await r.text()).slice(0, 300) }; }
+  catch (e) { out['NED (Caltech) NGC 2158'] = { error: e.message }; }
   return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
 async function tapProxy(req, ctx) {
@@ -404,6 +407,29 @@ async function tapProxy(req, ctx) {
     } catch (e) { last = host + (e.name === 'AbortError' ? ' timed out' : ' ' + e.message); } finally { clearTimeout(tm); }
   }
   fail('SIMBAD did not answer (' + last + ').', 502);
+}
+// Name → position from NED (NASA/IPAC, Caltech), a name service outside CDS, for when SIMBAD can't be reached. Cached a week.
+const NED_TYPES = { G: 'Galaxy', GPair: 'Galaxy pair', GTrpl: 'Galaxy triplet', GGroup: 'Galaxy group', GClstr: 'Galaxy cluster', PN: 'Planetary nebula', HII: 'HII region',
+  SNR: 'Supernova remnant', RfN: 'Reflection nebula', EmLS: 'Emission-line source', Neb: 'Nebula', '*Cl': 'Star cluster', OCl: 'Open cluster', GCl: 'Globular cluster', '*Ass': 'Stellar association', QSO: 'Quasar', '*': 'Star' };
+async function nedName(url, ctx) {
+  const n = (url.searchParams.get('n') || '').trim().slice(0, 80); if (!n) fail('No name.');
+  const key = new Request('https://lightframeastro.app/api/name?v=1&n=' + encodeURIComponent(n.toLowerCase())), cache = caches.default;
+  const hit = await cache.match(key); if (hit) return hit;
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000);
+  let j;
+  try {
+    const r = await fetch('https://ned.ipac.caltech.edu/srs/ObjectLookup', { method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'LightframeAstro/1.0 (+https://lightframeastro.app)' },
+      body: 'json=' + encodeURIComponent(JSON.stringify({ name: { v: n } })) });
+    if (!r.ok) fail('NED answered ' + r.status + '.', 502);
+    j = await r.json();
+  } catch (e) { if (e.status) throw e; fail('NED did not answer.', 502); } finally { clearTimeout(tm); }
+  const pr = j?.Preferred, pos = pr?.Position;
+  if (!pr || !pos || !Number.isFinite(+pos.RA)) return json({ found: false }, 200, { 'cache-control': 'public, max-age=86400' });
+  const t = pr.ObjType?.Value || '';
+  const res = json({ found: true, name: pr.Name, ra: +pos.RA, dec: +pos.Dec, type: t, typeDesc: NED_TYPES[t] || pr.ObjType?.Description || t, src: 'NED' }, 200, { 'cache-control': 'public, max-age=604800' });
+  if (ctx?.waitUntil) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
 }
 // Parent bodies of meteor showers (comets and asteroids): orbit, size and class from JPL's Small-Body Database, cached
 // for a day. The page works out the current distance from the orbit itself.
