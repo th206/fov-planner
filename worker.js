@@ -23,6 +23,7 @@ export default {
       if (p === '/api/plan' || p.startsWith('/api/plan/')) return await planApi(req, env, p);
       if (p === '/api/exo') return await exoList(req, ctx);
       if (p === '/api/parent') return await parentBody(url, ctx);
+      if (p === '/api/tap/test') return await tapTest();
       if (p === '/api/tap') return await tapProxy(req, ctx);
       if (p === '/api/where') {   // the visitor's approximate location from Cloudflare (city level), for a sensible first-visit site; not stored
         const c = req.cf || {};
@@ -358,6 +359,28 @@ async function exoList(req, ctx) {
 // than a phone on a slow network, and keeps each answer at the edge for a week (object data hardly ever changes), so a
 // popular target answers instantly even when SIMBAD itself is slow or down.
 const TAP_UP = ['https://simbad.cds.unistra.fr', 'https://simbad.cfa.harvard.edu'];
+const TAP_H = { 'user-agent': 'LightframeAstro/1.0 (+https://lightframeastro.app)', accept: 'application/json' };
+// Open https://lightframeastro.app/api/tap/test in a browser: asks both SIMBAD sites the planner's own name query and a
+// trivial one, and shows what each answered (status, time, start of the reply). Nothing is cached.
+async function tapTest() {
+  const qs = {
+    simple: "SELECT TOP 1 main_id FROM basic",
+    planner: `SELECT TOP 1 b.oid, b.main_id, b.ra, b.dec, b.otype, o.description, b.morph_type, b.galdim_majaxis, b.galdim_minaxis, b.galdim_angle, f.V, f.B
+    FROM ident AS i JOIN basic AS b ON b.oid = i.oidref LEFT JOIN otypedef AS o ON o.otype = b.otype LEFT JOIN allfluxes AS f ON f.oidref = b.oid
+    WHERE i.id IN ('NGC 2158','NAME NGC 2158')`,
+    padded: "SELECT TOP 3 id FROM ident WHERE id IN ('NGC 2158', 'NGC  2158', 'M 31', 'M  31')",
+  };
+  const out = {};
+  for (const host of TAP_UP) for (const [k, q] of Object.entries(qs)) {
+    const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H });
+      out[`${new URL(host).host} ${k}`] = { status: r.status, ms: Date.now() - t0, reply: (await r.text()).slice(0, 400) };
+    } catch (e) { out[`${new URL(host).host} ${k}`] = { error: e.name === 'AbortError' ? 'timed out after 12 s' : String(e.message || e), ms: Date.now() - t0 }; }
+    finally { clearTimeout(tm); }
+  }
+  return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
 async function tapProxy(req, ctx) {
   if (req.method !== 'POST') fail('POST an ADQL query.', 405);
   let q; try { q = String((await req.json()).q || ''); } catch { fail('Bad request.'); }
@@ -368,8 +391,8 @@ async function tapProxy(req, ctx) {
   for (const host of TAP_UP) {
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
     try {
-      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal });
-      if (!r.ok) { last = host + ' ' + r.status; continue; }
+      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H });
+      if (!r.ok) { last = host + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160); continue; }
       const j = await r.json();
       if (!Array.isArray(j.data) || !Array.isArray(j.metadata)) { last = host + ' bad answer'; continue; }
       const res = new Response(JSON.stringify({ metadata: j.metadata.map((m) => ({ name: m.name })), data: j.data }),
