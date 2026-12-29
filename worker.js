@@ -360,7 +360,7 @@ async function exoList(req, ctx) {
 // popular target answers instantly even when SIMBAD itself is slow or down.
 // Cloudflare cannot complete the secure handshake with Strasbourg (error 525) and Harvard does not answer it, so the
 // plain-http address is tried too (public catalogue data, nothing private is sent)
-const TAP_UP = ['https://simbad.cds.unistra.fr', 'http://simbad.cds.unistra.fr', 'https://simbad.u-strasbg.fr', 'https://simbad.cfa.harvard.edu'];
+const TAP_UP = ['https://simbad.cds.unistra.fr', 'https://simbad.cfa.harvard.edu'];   // tested Dec 2026: 525 and timeout from Cloudflare; the page asks SIMBAD directly first
 const TAP_H = { 'user-agent': 'LightframeAstro/1.0 (+https://lightframeastro.app)', accept: 'application/json' };
 // Open https://lightframeastro.app/api/tap/test in a browser: asks both SIMBAD sites the planner's own name query and a
 // trivial one, and shows what each answered (status, time, start of the reply). Nothing is cached.
@@ -391,7 +391,7 @@ async function tapProxy(req, ctx) {
   const hit = await cache.match(key); if (hit) return hit;
   let last = 'no answer';
   for (const host of TAP_UP) {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 7000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 5000);
     try {
       const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H });
       if (!r.ok) { last = host + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160); continue; }
