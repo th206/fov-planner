@@ -570,7 +570,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-29</p>
+        <p class="note" id="appVersion">Version 2026-12-29b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -1929,11 +1929,12 @@ async function tapProxy(adql, ms) {
   } finally { clearTimeout(timer); }
 }
 async function tap(adql, ms = 15000) {
-  if (TAP_PROXY) {
-    try { return await tapProxy(adql, Math.max(ms, 26000)); }
-    catch (e) {   // our server answered that both SIMBAD sites are down: no point asking them again from here
-      if (e.status === 502) { const err = new Error('SIMBAD is not responding right now — try again in a few minutes.'); err.offline = true; throw err; }
-    }   // our server itself unreachable: ask SIMBAD directly
+  // Our server first (cached answers are instant); if it could not reach SIMBAD (Cloudflare often cannot: error 525),
+  // ask SIMBAD directly from this browser, and keep doing that first for a day
+  let direct = false; try { direct = Date.now() - (+localStorage.getItem('mrp.tapdirect') || 0) < 864e5; } catch {}
+  if (TAP_PROXY && !direct) {
+    try { return await tapProxy(adql, Math.max(ms, 30000)); }
+    catch { try { localStorage.setItem('mrp.tapdirect', String(Date.now())); } catch {} }
   }
   const order = [tapFirst, 1 - tapFirst];
   let last;
@@ -1944,6 +1945,7 @@ async function tap(adql, ms = 15000) {
       return rows;
     } catch (e) { last = e; }
   }
+  if (TAP_PROXY && direct) { try { const rows = await tapProxy(adql, Math.max(ms, 30000)); try { localStorage.removeItem('mrp.tapdirect'); } catch {} return rows; } catch {} }
   const err = new Error(last?.name === 'AbortError' ? 'SIMBAD did not respond — try again.' : 'Could not reach SIMBAD — check your connection.');
   err.offline = true;
   throw err;
@@ -1954,7 +1956,8 @@ async function resolveName(q) {
   if (c) return { name: q.trim(), ra: c.ra, dec: c.dec, coordsOnly: true, mags: {}, aliases: [] };
   const name = q.trim().replace(/\s+/g, ' ');
   // SIMBAD normalises identifiers (M31 = "M  31", "Pelican Nebula" = "NAME Pelican Nebula")
-  const cands = [name, 'NAME ' + name, name.replace(/^(sh2|sh 2)[- ]?/i, 'Sh 2-'), name.replace(/^b\s*(\d+)$/i, 'Barnard $1')];
+  const pm = name.match(/^(M|NGC|IC)\s*(\d+)$/i), pad = pm ? `${pm[1].toUpperCase()} ${pm[2].padStart(pm[1].length === 1 ? 3 : 4, ' ')}` : name;
+  const cands = [name, pad, 'NAME ' + name, name.replace(/^(sh2|sh 2)[- ]?/i, 'Sh 2-'), name.replace(/^b\s*(\d+)$/i, 'Barnard $1')];
   const list = [...new Set(cands)].map((x) => `'${sq(x)}'`).join(',');
   const rows = await tap(`SELECT TOP 1 b.oid, b.main_id, b.ra, b.dec, b.otype, o.description, b.morph_type,
       b.galdim_majaxis, b.galdim_minaxis, b.galdim_angle, f.V, f.B

@@ -358,7 +358,9 @@ async function exoList(req, ctx) {
 // SIMBAD name lookups and field searches through Cloudflare: tries Strasbourg, then the Harvard mirror, with more patience
 // than a phone on a slow network, and keeps each answer at the edge for a week (object data hardly ever changes), so a
 // popular target answers instantly even when SIMBAD itself is slow or down.
-const TAP_UP = ['https://simbad.cds.unistra.fr', 'https://simbad.cfa.harvard.edu'];
+// Cloudflare cannot complete the secure handshake with Strasbourg (error 525) and Harvard does not answer it, so the
+// plain-http address is tried too (public catalogue data, nothing private is sent)
+const TAP_UP = ['https://simbad.cds.unistra.fr', 'http://simbad.cds.unistra.fr', 'https://simbad.u-strasbg.fr', 'https://simbad.cfa.harvard.edu'];
 const TAP_H = { 'user-agent': 'LightframeAstro/1.0 (+https://lightframeastro.app)', accept: 'application/json' };
 // Open https://lightframeastro.app/api/tap/test in a browser: asks both SIMBAD sites the planner's own name query and a
 // trivial one, and shows what each answered (status, time, start of the reply). Nothing is cached.
@@ -372,11 +374,11 @@ async function tapTest() {
   };
   const out = {};
   for (const host of TAP_UP) for (const [k, q] of Object.entries(qs)) {
-    const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
     try {
-      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H });
-      out[`${new URL(host).host} ${k}`] = { status: r.status, ms: Date.now() - t0, reply: (await r.text()).slice(0, 400) };
-    } catch (e) { out[`${new URL(host).host} ${k}`] = { error: e.name === 'AbortError' ? 'timed out after 12 s' : String(e.message || e), ms: Date.now() - t0 }; }
+      const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H, redirect: 'manual' });
+      out[`${host} ${k}`] = { status: r.status, ms: Date.now() - t0, reply: (r.headers.get('location') ? 'redirect → ' + r.headers.get('location') + ' · ' : '') + (await r.text()).slice(0, 300) };
+    } catch (e) { out[`${host} ${k}`] = { error: e.name === 'AbortError' ? 'timed out after 8 s' : String(e.message || e), ms: Date.now() - t0 }; }
     finally { clearTimeout(tm); }
   }
   return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -389,7 +391,7 @@ async function tapProxy(req, ctx) {
   const hit = await cache.match(key); if (hit) return hit;
   let last = 'no answer';
   for (const host of TAP_UP) {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 7000);
     try {
       const r = await fetch(`${host}/simbad/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=` + encodeURIComponent(q), { signal: ctl.signal, headers: TAP_H });
       if (!r.ok) { last = host + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160); continue; }
