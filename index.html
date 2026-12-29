@@ -416,6 +416,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   .qlview { gap: 12px; flex-wrap: wrap; font-size: 13px; margin: 4px 0; }
   .qlgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 14px; font-size: 13px; }
   .qlgrid label { display: flex; align-items: center; gap: 6px; } .qlgrid input[type=range] { flex: 1; min-width: 80px; }
+  #eqDlg .dlgbtns { position: sticky; bottom: -16px; background: var(--panel); padding: 10px 0 6px; z-index: 2; }
+  @media (max-width: 640px) {   /* equipment as one card per item, so names are readable and editable on a phone */
+    #eqDlg { padding: 12px; }
+    #eqDlg table, #eqDlg tbody { display: block; width: 100%; }
+    #eqDlg thead { display: none; }
+    #eqDlg tbody tr { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 4px 6px; align-items: end; border: 1px solid var(--line); border-radius: 8px; padding: 6px; margin-bottom: 6px; }
+    #eqDlg tbody td { display: block; padding: 0; min-width: 0; }
+    #eqDlg tbody td:first-child { grid-column: 1 / 4; }
+    #eqDlg tbody td:last-child { grid-column: 4; grid-row: 1; align-self: start; }
+    #eqDlg tbody td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #eqDlg tbody td input, #eqDlg tbody td select { width: 100%; min-width: 0; box-sizing: border-box; }
+  }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
   dialog th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px; }
@@ -575,7 +587,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
         <p><b>Lightframe Astro Planner</b> (formerly FOV Planner) is a free astrophotography planning tool. Search any galaxy, nebula, cluster, supernova remnant or dark nebula (Messier, NGC, IC, Sharpless, Lynds LDN/LBN, Barnard) and overlay the field of view of every telescope and camera you own at the same time, with rotation, reducers and mosaics.</p>
         <p>It lists tonight's best deep-sky targets for your own gear, hides targets that are too small for your rigs, plans mosaics for large ones and suggests narrowband, dual-band or broadband filters. Conditions include a 7-night cloud outlook, a seeing estimate in arcseconds, wind against your telescope's limit, dew, transparency, the Moon and your Bortle class from the light-pollution atlas. Comets, a dust map for dark nebulae and a gallery of plate-solved images complete it.</p>
         <p>Questions, ideas or a problem? <a href="#" class="contactlink" data-u="contact" data-d="fovplanner.com">Contact us</a>.</p>
-        <p class="note" id="appVersion">Version 2026-12-30</p>
+        <p class="note" id="appVersion">Version 2026-12-30b</p>
       </div></details>
     </div>
     <nav id="tabs" role="tablist" aria-label="Sections">
@@ -6113,6 +6125,10 @@ function openEq(scopes = state.scopes, cams = state.cams) {
   $('#scopeTbl tbody').innerHTML = scopes.map(eqRowScope).join('');
   $('#camTbl tbody').innerHTML = cams.map(eqRowCam).join('');
   $('#filtTbl tbody').innerHTML = (state.filters || []).map(eqRowFilt).join('');
+  for (const t of ['#scopeTbl', '#camTbl', '#filtTbl']) {   // column names on each cell, shown as labels on phones
+    const hs = [...document.querySelectorAll(t + ' thead th')].map((th) => th.textContent.trim());
+    for (const tr of document.querySelectorAll(t + ' tbody tr')) [...tr.children].forEach((td, i) => { if (hs[i]) td.dataset.l = hs[i]; });
+  }
   if (!$('#eqDlg').open) $('#eqDlg').showModal();
 }
 function readTbl(sel, numFields) {
@@ -7271,6 +7287,9 @@ $('#addScope').addEventListener('click', () => $('#scopeTbl tbody').insertAdjace
 $('#addFilt').addEventListener('click', () => $('#filtTbl tbody').insertAdjacentHTML('beforeend', eqRowFilt({ id: newId(), name: '', type: 'nb', size: '2' })));
 $('#addCam').addEventListener('click', () => $('#camTbl tbody').insertAdjacentHTML('beforeend', eqRowCam({ id: newId(), name: '', wpx: '', hpx: '', px: '' })));
 $('#eqDlg').addEventListener('click', (e) => { if (e.target.matches('[data-del]')) e.target.closest('tr').remove(); });
+for (const b of ['#addScope', '#addCam', '#addFilt']) $(b)?.addEventListener('click', () => setTimeout(() => {   // label new rows too
+  for (const t of ['#scopeTbl', '#camTbl', '#filtTbl']) { const hs = [...document.querySelectorAll(t + ' thead th')].map((th) => th.textContent.trim());
+    for (const tr of document.querySelectorAll(t + ' tbody tr')) [...tr.children].forEach((td, i) => { if (hs[i] && !td.dataset.l) td.dataset.l = hs[i]; }); } }, 0));
 
 /* ---------- Backup: export / import ---------- */
 const BACKUP_KEYS = ['scopes', 'cams', 'filters', 'rigs', 'survey', 'boost', 'tn', 'seeing', 'useFcSeeing', 'defaultSite', 'follow', 'wxModel', 'dust', 'galOverlay', 'exoMap', 'theme', 'projects', 'places', 'horizons', 'camSides', 'subLen', 'wish', 'done', 'siteFeeds'];
@@ -8175,7 +8194,7 @@ function renderProjects(openId) {
       <div class="pops">${bestTxt}${seasTxt ? '<br>' + seasTxt : ''}</div>
       <datalist id="projFilterList">${fopts}</datalist>
       ${filters.length ? `<table><tr><th>Filter</th><th>Collected</th><th>Goal</th><th>Remaining</th></tr>${rows}</table>` : '<div class="note" style="margin:6px 0">No sessions yet: add your first below.</div>'}
-      <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button><button type="button" data-pact="quicklook">🔭 Quick look</button></div>
+      <div class="pbtns"><button type="button" class="primary" data-pact="plan">Plan next session</button><button type="button" data-pact="manual">＋ Add session</button><button type="button" data-pact="fits">Import FITS</button><button type="button" data-pact="names">Paste file names</button><button type="button" data-pact="frame">View framing</button><button type="button" data-pact="quicklook">🔭 Quick look</button><button type="button" class="ghost" data-pact="delete" title="Delete this project">🗑 Delete</button></div>
       ${form}
       <details style="margin-top:8px"><summary>Imaging history (${p.sessions.length}) · rig</summary>
         <div style="margin:6px 0">${sess || '<span class="note">No sessions yet.</span>'}</div>
