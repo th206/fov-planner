@@ -52,7 +52,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url), same = url.origin === self.location.origin;
   if (req.mode === 'navigate' && same && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/g/')) {
-    e.respondWith(networkFirst(req, PAGE, '/', 6000)); return;   // one page for every address (#targets live after the #)
+    e.respondWith(networkFirst(req, PAGE, url.pathname.startsWith('/tools/') ? url.pathname : '/', 6000)); return;   // one page for every address (#targets live after the #); each tool keeps its own saved copy
   }
   if (same && (url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/apple-touch-icon.png')) { e.respondWith(cacheFirst(req, PAGE)); return; }
   if (same && url.pathname.startsWith('/hips/')) { e.respondWith(cacheFirst(req, TILE, TILE_MAX)); return; }
