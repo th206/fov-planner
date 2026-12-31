@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flat Panel · Lightframe Astro Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Turn a tablet, laptop or monitor into a flat panel for astrophotography, with brightness you can turn right down. Runs in your browser.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Flat Panel">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://lightframeastro.app/tools/flatpanel.html">
+<link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { --fg:#e6eaf2; --muted:#a3adbf; --line:#33405a; --accent:#6ea8ff; }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#000; color:var(--fg); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
+  #light { position:fixed; inset:0; background:#000; touch-action:none; -webkit-user-select:none; user-select:none; } #light.on { cursor:none; }
+  #panel { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(560px, calc(100% - 24px)); max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; background:#0c111e; border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  h1 { font-size:16px; margin:0; } .top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; } a { color:var(--accent); }
+  .note { color:var(--muted); font-size:13px; } .big { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .row { display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap; } .row > label { flex:0 0 84px; color:var(--muted); }
+  input[type=range] { flex:1; min-width:120px; height:34px; accent-color:var(--accent); }
+  input[type=number], input[type=text], select { background:#0b0f18; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:16px; min-width:0; } input[type=number] { width:88px; } input[type=text] { flex:1; }
+  button { background:#0b0f18; color:var(--fg); border:1px solid var(--line); border-radius:9px; padding:9px 13px; font:inherit; min-height:42px; cursor:pointer; } button:hover { border-color:#6a7da6; }
+  button.on { border-color:var(--accent); color:var(--accent); } #go { background:var(--accent); color:#08101f; border-color:var(--accent); font-weight:600; width:100%; font-size:17px; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; } details { margin-top:10px; border-top:1px solid #263043; padding-top:9px; } summary { cursor:pointer; } li { margin:4px 0; } ul { padding-left:18px; margin:8px 0; }
+  .chip { display:inline-flex; margin:0 8px 8px 0; } .chip button:first-child { border-radius:9px 0 0 9px; } .chip button:last-child { border-radius:0 9px 9px 0; border-left:0; color:var(--muted); }
+</style>
+</head>
+<body>
+<div id="light"></div>
+<div id="panel">
+  <div class="top"><h1>🔆 Flat Panel</h1><span class="note">Part of <a href="/">Lightframe Astro Planner</a></span></div>
+  <div class="row" style="margin-bottom:0"><span class="big" id="pc">5 %</span><span class="note" id="lev"></span></div>
+  <div class="row" style="margin-top:0"><button id="dn" aria-label="Dimmer">−</button><input type="range" id="br" min="0" max="1000" step="1" aria-label="Brightness"><button id="up" aria-label="Brighter">+</button></div>
+  <button id="go">Start flat panel</button>
+  <div class="note" style="margin-top:7px">Fills the screen and hides these controls. Tap the screen, or press any key, to bring them back.</div>
+
+  <details id="dExp" open><summary>Set brightness from your exposure</summary>
+    <div class="row"><span>My flat needs</span><input type="number" id="e1" min="0.00001" step="any" inputmode="decimal" aria-label="Exposure now, in seconds"><span>s, I want</span><input type="number" id="e2" min="0.001" step="any" value="3" inputmode="decimal" aria-label="Exposure wanted, in seconds"><span>s</span><button id="calc">Set</button></div>
+    <div class="note" id="calcMsg">Use the exposure that gave a good flat at the brightness shown above.</div></details>
+  <details><summary>Colour</summary>
+    <div class="row" id="cols"></div>
+    <div id="rgb"></div></details>
+  <details><summary>Saved setups</summary>
+    <div id="saved" style="margin-top:10px"></div>
+    <div class="row"><input type="text" id="nm" maxlength="60" placeholder="e.g. ED72 533 L-Pro, 2 s" aria-label="Name of this setup"><button id="sv">Save</button></div></details>
+  <details><summary>Tips for good flats</summary><div class="note"><ul>
+    <li><b>Turn the device's own brightness up to full and leave it there,</b> then dim with this page. Turning down the device's brightness makes many screens flicker.</li>
+    <li>Switch off auto-brightness, True Tone and Night Shift (or your device's versions of them).</li>
+    <li>The lit screen must cover the whole front of the telescope. If it's smaller, the flat will be wrong at the edges.</li>
+    <li>Put white paper, a white T-shirt or matt acrylic between the screen and the telescope. It evens out the light and hides the pixels.</li>
+    <li>If you see bands across the flat, use a longer exposure, 1 to 3 seconds or more, with a dimmer screen. OLED screens flicker even at full brightness, so they need this most.</li>
+    <li>If it's still too bright at the lowest setting, add more sheets of paper.</li></ul></div></details>
+  <div class="note" id="msg" style="margin-top:9px"></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), MIN = .0005;      // the slider covers 0.05 % to 100 % of the screen's light
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("lf-flat-" + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("lf-flat-" + k, JSON.stringify(v)); } catch {} } };
+const COL = { White: [1, 1, 1], "Dual-band (more red)": [1, .4, .4], Red: [1, 0, 0], Green: [0, 1, 0], Blue: [0, 0, 1] };
+let S = { b: .05, c: [1, 1, 1], ...store.get("now", {}) }, saved = store.get("saved", []), on = false, lock = null;
+if (!(S.b >= MIN && S.b <= 1) || !Array.isArray(S.c) || S.c.length !== 3) S = { b: .05, c: [1, 1, 1] };
+
+const enc = l => Math.round(255 * (l <= .0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - .055));      // light -> pixel value (sRGB)
+const dec = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const show = b => { const p = b * 100; return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + " %"; };
+function paint() {
+  const px = S.c.map(c => c * S.b > 0 ? Math.max(1, enc(c * S.b)) : 0), col = `rgb(${px})`; $("light").style.background = document.body.style.background = document.documentElement.style.background = col;
+  $("pc").textContent = show(S.b); $("lev").textContent = `of the screen's full light · pixel level ${Math.max(...px)} of 255`; $("br").value = 1000 * Math.log(S.b / MIN) / Math.log(1 / MIN); $("br").setAttribute("aria-valuetext", show(S.b));
+  [...$("cols").children].forEach(b => b.classList.toggle("on", COL[b.textContent].every((v, i) => v === S.c[i]))); S.c.forEach((v, i) => $("c" + i).value = v * 100); store.set("now", S);
+}
+const set = b => { S.b = clamp(b, MIN, 1); paint(); };
+function step(d) { const top = Math.max(...S.c), v = enc(S.b * top); set(dec(clamp(v + d, 1, 255)) / top); }            // one real step of the screen
+$("br").oninput = e => set(MIN * (1 / MIN) ** (e.target.value / 1000)); $("up").onclick = () => step(1); $("dn").onclick = () => step(-1);
+
+$("cols").innerHTML = Object.keys(COL).map(n => `<button>${n}</button>`).join(""); $("cols").onclick = e => { const c = COL[e.target.textContent]; if (c) { S.c = [...c]; paint(); } };
+$("rgb").innerHTML = ["Red", "Green", "Blue"].map((n, i) => `<div class="row"><label for="c${i}">${n}</label><input type="range" id="c${i}" min="0" max="100"></div>`).join("");
+[0, 1, 2].forEach(i => $("c" + i).oninput = e => { const c = [...S.c]; c[i] = e.target.value / 100; if (Math.max(...c) > 0) S.c = c; paint(); });
+
+$("calc").onclick = () => {
+  const a = +$("e1").value, b = +$("e2").value, m = $("calcMsg"); if (!(a > 0 && b > 0)) { m.textContent = "Enter both exposures in seconds, for example 0.03 and 3."; return; }
+  const want = S.b * a / b; set(want); $("e1").value = +b.toPrecision(3);
+  m.textContent = want > 1 ? `The screen can't get that bright. At full brightness, expect about ${(b * want).toPrecision(2)} s.` : want < MIN ? `The screen can't go that dim. Add paper in front, then measure again.` : `Set to ${show(S.b)}. Take a test flat and check the histogram; screens differ a little from the calculation.`;
+};
+
+function list() { const d = $("saved"); d.textContent = saved.length ? "" : "None yet. Save one for each telescope and filter."; d.className = saved.length ? "" : "note"; saved.forEach((s, i) => { const w = document.createElement("span"), a = document.createElement("button"), x = document.createElement("button"); w.className = "chip"; a.textContent = `${s.n} · ${show(s.b)}`; a.onclick = () => { S = { b: s.b, c: [...s.c] }; paint(); }; x.textContent = "✕"; x.setAttribute("aria-label", "Delete " + s.n); x.onclick = () => { saved.splice(i, 1); store.set("saved", saved); list(); }; w.append(a, x); d.append(w); }); }
+$("sv").onclick = () => { const n = $("nm").value.trim() || "Setup " + (saved.length + 1); saved = saved.filter(s => s.n !== n).concat({ n, b: S.b, c: [...S.c] }); store.set("saved", saved); $("nm").value = ""; list(); };
+
+async function awake() { try { lock = await navigator.wakeLock.request("screen"); return true; } catch { return false; } }
+async function start() {
+  on = true; $("panel").hidden = true; $("light").classList.add("on"); const el = document.documentElement;
+  try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen?.()); } catch {}
+  $("msg").textContent = await awake() ? "" : "This browser can't keep the screen on by itself. Set the device's auto-lock to Never while you take flats.";
+}
+function stop() { if (!on) return; on = false; $("panel").hidden = false; $("light").classList.remove("on"); lock?.release().catch(() => {}); lock = null; }
+$("go").onclick = start; $("light").onclick = () => on ? stop() : 0;
+document.addEventListener("visibilitychange", () => { if (on && document.visibilityState === "visible") awake(); });
+for (const e of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(e, () => { if (!document.fullscreenElement && !document.webkitFullscreenElement) stop(); });
+addEventListener("keydown", e => { if (on) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(e.key === "ArrowUp" ? 1 : -1); } else if (!["Shift", "Meta", "Alt", "Control"].includes(e.key)) { e.preventDefault(); stop(); } } });
+list(); paint();
+}
+</script>
+</body>
+</html>
