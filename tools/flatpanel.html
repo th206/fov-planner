@@ -14,7 +14,8 @@
   :root { --fg:#e6eaf2; --muted:#a3adbf; --line:#33405a; --accent:#6ea8ff; }
   * { box-sizing:border-box; } [hidden] { display:none !important; }
   html, body { margin:0; height:100%; overflow:hidden; background:#000; color:var(--fg); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
-  #light { position:fixed; inset:0; background:#000; touch-action:none; -webkit-user-select:none; user-select:none; } #light.on { cursor:none; }
+  #light { position:fixed; inset:0; background:#000; touch-action:none; -webkit-user-select:none; user-select:none; } #light.on { cursor:none; } #hint { position:fixed; inset:0; margin:auto; width:min(420px, 86%); height:max-content; padding:16px 18px; border-radius:14px; background:#0c111e; text-align:center; pointer-events:none; }
+  body { -webkit-touch-callout:none; overscroll-behavior:none; }
   #panel { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(560px, calc(100% - 24px)); max-height:calc(100% - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; background:#0c111e; border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
   h1 { font-size:16px; margin:0; } .top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; } a { color:var(--accent); }
   .note { color:var(--muted); font-size:13px; } .big { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
@@ -29,12 +30,13 @@
 </head>
 <body>
 <div id="light"></div>
+<div id="hint" hidden><b>Touch lock is on</b><br>To unlock, tap any corner 5 times quickly.</div>
 <div id="panel">
   <div class="top"><h1>🔆 Flat Panel</h1><span class="note">Part of <a href="/">Lightframe Astro Planner</a></span></div>
   <div class="row" style="margin-bottom:0"><span class="big" id="pc">5 %</span><span class="note" id="lev"></span></div>
   <div class="row" style="margin-top:0"><button id="dn" aria-label="Dimmer">−</button><input type="range" id="br" min="0" max="1000" step="1" aria-label="Brightness"><button id="up" aria-label="Brighter">+</button></div>
   <button id="go">Start flat panel</button>
-  <div class="note" style="margin-top:7px">Fills the screen and hides these controls. Tap the screen, or press any key, to bring them back.</div>
+  <div class="note" style="margin-top:7px">Fills the screen and hides these controls. <b>On a touch screen it locks,</b> so the telescope can rest on it. To unlock, tap any corner 5 times quickly. On a computer, click or press any key.</div>
 
   <details id="dExp" open><summary>Set brightness from your exposure</summary>
     <div class="row"><span>My flat needs</span><input type="number" id="e1" min="0.00001" step="any" inputmode="decimal" aria-label="Exposure now, in seconds"><span>s, I want</span><input type="number" id="e2" min="0.001" step="any" value="3" inputmode="decimal" aria-label="Exposure wanted, in seconds"><span>s</span><button id="calc">Set</button></div>
@@ -46,6 +48,7 @@
     <div id="saved" style="margin-top:10px"></div>
     <div class="row"><input type="text" id="nm" maxlength="60" placeholder="e.g. ED72 533 L-Pro, 2 s" aria-label="Name of this setup"><button id="sv">Save</button></div></details>
   <details><summary>Tips for good flats</summary><div class="note"><ul>
+    <li><b>If the iPad still reacts to touches,</b> use its Guided Access with Touch switched off (Settings, Accessibility). That blocks everything, including the swipe that leaves full screen.</li>
     <li><b>Turn the device's own brightness up to full and leave it there,</b> then dim with this page. Turning down the device's brightness makes many screens flicker.</li>
     <li>Switch off auto-brightness, True Tone and Night Shift (or your device's versions of them).</li>
     <li>The lit screen must cover the whole front of the telescope. If it's smaller, the flat will be wrong at the edges.</li>
@@ -59,7 +62,7 @@
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), MIN = .0005;      // the slider covers 0.05 % to 100 % of the screen's light
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("lf-flat-" + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("lf-flat-" + k, JSON.stringify(v)); } catch {} } };
 const COL = { White: [1, 1, 1], "Dual-band (more red)": [1, .4, .4], Red: [1, 0, 0], Green: [0, 1, 0], Blue: [0, 0, 1] };
-let S = { b: .05, c: [1, 1, 1], ...store.get("now", {}) }, saved = store.get("saved", []), on = false, lock = null;
+let S = { b: .05, c: [1, 1, 1], ...store.get("now", {}) }, saved = store.get("saved", []), on = false, lock = null, touch = matchMedia("(pointer: coarse)").matches, held = false, taps = [], down = {}, hintT = 0;
 if (!(S.b >= MIN && S.b <= 1) || !Array.isArray(S.c) || S.c.length !== 3) S = { b: .05, c: [1, 1, 1] };
 
 const enc = l => Math.round(255 * (l <= .0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - .055));      // light -> pixel value (sRGB)
@@ -88,16 +91,27 @@ function list() { const d = $("saved"); d.textContent = saved.length ? "" : "Non
 $("sv").onclick = () => { const n = $("nm").value.trim() || "Setup " + (saved.length + 1); saved = saved.filter(s => s.n !== n).concat({ n, b: S.b, c: [...S.c] }); store.set("saved", saved); $("nm").value = ""; list(); };
 
 async function awake() { try { lock = await navigator.wakeLock.request("screen"); return true; } catch { return false; } }
+addEventListener("pointerdown", e => { if (!on) touch = e.pointerType !== "mouse"; }, true);      // how the panel was started decides whether it locks
 async function start() {
-  on = true; $("panel").hidden = true; $("light").classList.add("on"); const el = document.documentElement;
+  on = true; held = touch; taps = []; down = {}; clearTimeout(hintT); if (held) { $("hint").hidden = false; hintT = setTimeout(() => $("hint").hidden = true, 3500); } $("panel").hidden = true; $("light").classList.add("on"); const el = document.documentElement;
   try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen?.()); } catch {}
   $("msg").textContent = await awake() ? "" : "This browser can't keep the screen on by itself. Set the device's auto-lock to Never while you take flats.";
 }
-function stop() { if (!on) return; on = false; $("panel").hidden = false; $("light").classList.remove("on"); lock?.release().catch(() => {}); lock = null; }
-$("go").onclick = start; $("light").onclick = () => on ? stop() : 0;
+function stop() { if (!on) return; on = false; held = false; clearTimeout(hintT); $("hint").hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.(); $("panel").hidden = false; $("light").classList.remove("on"); lock?.release().catch(() => {}); lock = null; }
+$("go").onclick = start; 
+// While locked, only 5 short taps in the same corner unlock. A telescope resting on the glass can't do that.
+const corner = e => { const m = 110, x = e.clientX < m ? "l" : e.clientX > innerWidth - m ? "r" : "", y = e.clientY < m ? "t" : e.clientY > innerHeight - m ? "b" : ""; return x && y ? x + y : ""; };
+$("light").onclick = () => { if (on && !held) stop(); };
+$("light").addEventListener("pointerdown", e => { if (held) down[e.pointerId] = { t: e.timeStamp, c: corner(e) }; });
+$("light").addEventListener("pointercancel", e => { delete down[e.pointerId]; });
+$("light").addEventListener("pointerup", e => {
+  const d = down[e.pointerId]; delete down[e.pointerId]; if (!held || !d || !d.c || d.c !== corner(e) || e.timeStamp - d.t > 400) return;
+  taps = taps.filter(q => q.c === d.c && e.timeStamp - q.t < 3000).concat({ c: d.c, t: e.timeStamp }); if (taps.length >= 5) setTimeout(stop, 60);
+});
+for (const n of ["touchstart", "touchmove", "touchend", "gesturestart", "contextmenu"]) $("light").addEventListener(n, e => { if (on && e.cancelable) e.preventDefault(); }, { passive: false });
 document.addEventListener("visibilitychange", () => { if (on && document.visibilityState === "visible") awake(); });
-for (const e of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(e, () => { if (!document.fullscreenElement && !document.webkitFullscreenElement) stop(); });
-addEventListener("keydown", e => { if (on) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(e.key === "ArrowUp" ? 1 : -1); } else if (!["Shift", "Meta", "Alt", "Control"].includes(e.key)) { e.preventDefault(); stop(); } } });
+for (const e of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(e, () => { if (!held && !document.fullscreenElement && !document.webkitFullscreenElement) stop(); });
+addEventListener("keydown", e => { if (on && held) { e.preventDefault(); if (e.key === "Escape") stop(); } else if (on) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(e.key === "ArrowUp" ? 1 : -1); } else if (!["Shift", "Meta", "Alt", "Control"].includes(e.key)) { e.preventDefault(); stop(); } } });
 list(); paint();
 }
 </script>
