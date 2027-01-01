@@ -96,7 +96,19 @@ function analyse({ A, B, w, h, sens }) {
 
   post("Separating stars from the background", .05);
   if (B) {                                                     // a starless picture was given: the difference is the stars
-    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { const a = A[4*i+c] / 255, b = B[4*i+c] / 255; S[3*i+c] = Math.max(0, (a - b) / Math.max(.05, 1 - b)); bg[4*i+c] = B[4*i+c]; } bg[4*i+3] = 255; }
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { const a = A[4*i+c] / 255, b = B[4*i+c] / 255; S[3*i+c] = (a - b) / Math.max(.05, 1 - b); } bg[4*i+3] = 255; }
+    // If the two pictures were stretched differently, nebula is left in the difference. Keep only what is small and sharp as stars; the rest goes back to the background.
+    const K = Math.max(6, Math.round(w / 260)), gw = Math.ceil(w / K), gh = Math.ceil(h / K); let off = 0;
+    for (let c = 0; c < 3; c++) {
+      let g = new Float32Array(gw * gh); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const v = []; for (let y = j * K; y < Math.min(h, (j + 1) * K); y += 2) for (let x = i * K; x < Math.min(w, (i + 1) * K); x += 2) v.push(S[3*(y*w+x)+c]); v.sort((p, q) => p - q); g[j*gw+i] = v[v.length * .25 | 0]; }
+      const pass = (f, R) => { const o = new Float32Array(g.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let m = g[y*gw+x]; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const X = x + a, Y = y + b; if (a * a + b * b <= R * R + 1 && X >= 0 && Y >= 0 && X < gw && Y < gh) m = f(m, g[Y*gw+X]); } o[y*gw+x] = m; } g = o; };
+      pass(Math.min, 3); pass(Math.max, 3);
+      for (let k = 0; k < 2; k++) { const o = new Float32Array(g.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < gw && Y < gh) { s += g[Y*gw+X]; n++; } } o[y*gw+x] = s / n; } g = o; }
+      for (const v of g) off += Math.abs(v) / g.length / 3;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.max(0, Math.min(gw - 1.001, (x + .5) / K - .5)), v = Math.max(0, Math.min(gh - 1.001, (y + .5) / K - .5)), i = u | 0, j = v | 0, p = u - i, q = v - j, e = (1-q) * ((1-p) * g[j*gw+i] + p * g[j*gw+i+1]) + q * ((1-p) * g[(j+1)*gw+i] + p * g[(j+1)*gw+i+1]), k = y * w + x;
+        bg[4*k+c] = 255 * (1 - (1 - B[4*k+c] / 255) * (1 - e)); S[3*k+c] = Math.max(0, (S[3*k+c] - e) / Math.max(.05, 1 - e)); }
+    }
+    self.mismatch = off;
   } else {                                                     // otherwise find small round bright things and fill them in
     for (let i = 0; i < n; i++) L[i] = Math.max(A[4*i], A[4*i+1], A[4*i+2]) / 255;
     const V = smooth(L), sd = noise(V), pk = peaksOf(V, .04).sort((p, q) => V[q] - V[p]), M = new Float32Array(n), sc = Math.max(1, w / 1920);
@@ -133,6 +145,13 @@ function analyse({ A, B, w, h, sens }) {
     let sx = 0, sy = 0, sw = 1e-6; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = Math.max(at(x+dx, y+dy, 0), at(x+dx, y+dy, 1), at(x+dx, y+dy, 2)); sx += v * dx; sy += v * dy; sw += v; }
     let cx = x + sx / sw, cy = y + sy / sw; const crowd = dens[(y / G | 0) * gw + (x / G | 0)] > 14, sc = w / 1920;
     let R = q > .85 ? 80 : q > .7 ? 45 : q > .45 ? 22 : q > .24 ? 11 : 0; if (crowd && q < .8) R = 0; R = Math.round(R * sc);
+    if (B) { const near = rad => { const v = []; for (let k = 0; k < 16; k++) { const X = Math.round(cx + rad * Math.cos(k * .3927)), Y = Math.round(cy + rad * Math.sin(k * .3927)); v.push(Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2))); } v.sort((p, r) => p - r); return v[8]; }, core = (q > .85 ? 14 : q > .45 ? 9 : 5) * Math.max(1, sc);
+      if (near(core) > .5 * now) continue;
+      if (self.mismatch > .004) {                        // leftover wisps are stretched out, or one pure colour; stars aren't
+        let long = 0; for (let k = 0; k < 8; k++) { const f = t => { const X = Math.round(cx + core * Math.cos(t)), Y = Math.round(cy + core * Math.sin(t)); return Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2)); }; long = Math.max(long, Math.min(f(k * .3927), f(k * .3927 + Math.PI))); }
+        let lo = 0, hi = 0; const sum = [0, 0, 0]; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) for (let c = 0; c < 3; c++) sum[c] += at(x+a, y+b, c); lo = Math.min(...sum); hi = Math.max(...sum);
+        if (long > .4 * now || lo < .3 * hi || near(core * .6) > .6 * now) continue;
+      } while (R > 8 && near(.6 * R) > .12 * now) R = Math.round(R * .7); }
     if (R && k < 1200) {
       const N = 2 * R + 1; if (ax + N + 2 > AW) { ax = 0; ay += ah + 2; ah = 0; }
       if (ay + N + 2 < AW) {
@@ -155,7 +174,7 @@ function analyse({ A, B, w, h, sens }) {
     out.push(cx, cy, q, ...[0, 1, 2].map(c => .35 * pkc[c] + .65 * pm * sat[c] / sm), sg, 0, 0, 0, 0, 0);
   }
   const stars = new Float32Array(out), H = Math.min(AW, ay + ah + 4), t2 = tex.slice(0, AW * H * 4);
-  self.postMessage({ done: true, stars, bg, atlas: t2, AW, AH: H, w, h }, [stars.buffer, bg.buffer, t2.buffer]);
+  self.postMessage({ mismatch: self.mismatch || 0, done: true, stars, bg, atlas: t2, AW, AH: H, w, h }, [stars.buffer, bg.buffer, t2.buffer]);
 }
 self.onmessage = e => { try { analyse(e.data); } catch (err) { self.postMessage({ error: String(err.message || err) }); } };
 
@@ -2243,7 +2262,7 @@ function run() {
     const old = D && D.src === pic; D = { w, h, full, stars: m.stars, lum: { w: gw, h: gh, v }, dens: blur(dn, gw, gh, 60), count: blur(ct, gw, gh, 8), src: pic, marked: old && D.marked };
     for (const x of Object.values(tex)) gl.deleteTexture(x); tex = { bg: texture(w, h, new Uint8Array(m.bg.buffer), 1), full: texture(w, h, new Uint8Array(a.buffer), 1), atlas: texture(m.AW, m.AH, new Uint8Array(m.atlas.buffer)) };
     if (!old) { A = guess(); B = second(); $("clearB").hidden = !B; } build(); $("prog").hidden = true; for (const i of ["play", "pickA", "pickB", "save"]) $(i).disabled = false;
-    say(`Found ${(m.stars.length / 12).toLocaleString()} stars. If the flight misses your object, use “Mark the object”.`); t = 0; play(true);
+    say(`Found ${(m.stars.length / 12).toLocaleString()} stars. ` + (b && m.mismatch > .004 ? "The starless picture is stretched differently from the one with stars. I've evened them out, but a matching pair looks best." : "If the flight misses your object, use “Mark the object”.")); t = 0; play(true);
   };
   W.postMessage({ A: a, B: b, w, h, sens: +$("sens").value });
 }
