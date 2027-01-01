@@ -70,7 +70,8 @@
   <div class="row"><label for="labA">Object label</label><input type="text" id="labA" maxlength="90"></div>
   <div class="row"><label for="labB">Finish label</label><input type="text" id="labB" maxlength="90"></div>
   <div class="note">For a second line, type | between them: M35 | 2,800 light-years</div>
-  <div class="row"><label for="credit">Credit</label><input type="text" id="credit" maxlength="80"></div>
+  <div class="row"><label for="credit">Photo by</label><input type="text" id="credit" maxlength="80" placeholder="your name"></div>
+  <div class="row"><input type="checkbox" id="brand" checked style="width:18px;height:18px;accent-color:var(--accent)"><label for="brand" style="flex:1">Show “Made with Lightframe Astro”</label></div>
 
   <h2>5. Save the video</h2>
   <div class="row"><label for="size">Shape</label><select id="size"><option value="1920x1080">Wide, 1920 × 1080</option><option value="1080x1920">Vertical, 1080 × 1920</option><option value="1080x1350">Portrait, 1080 × 1350</option><option value="1080x1080">Square, 1080 × 1080</option><option value="3840x2160">Wide 4K, 3840 × 2160</option></select></div>
@@ -145,13 +146,13 @@ function analyse({ A, B, w, h, sens }) {
     let sx = 0, sy = 0, sw = 1e-6; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = Math.max(at(x+dx, y+dy, 0), at(x+dx, y+dy, 1), at(x+dx, y+dy, 2)); sx += v * dx; sy += v * dy; sw += v; }
     let cx = x + sx / sw, cy = y + sy / sw; const crowd = dens[(y / G | 0) * gw + (x / G | 0)] > 14, sc = w / 1920;
     let R = q > .85 ? 80 : q > .7 ? 45 : q > .45 ? 22 : q > .24 ? 11 : 0; if (crowd && q < .8) R = 0; R = Math.round(R * sc);
-    if (B) { const near = rad => { const v = []; for (let k = 0; k < 16; k++) { const X = Math.round(cx + rad * Math.cos(k * .3927)), Y = Math.round(cy + rad * Math.sin(k * .3927)); v.push(Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2))); } v.sort((p, r) => p - r); return v[8]; }, core = (q > .85 ? 14 : q > .45 ? 9 : 5) * Math.max(1, sc);
-      if (near(core) > .5 * now) continue;
-      if (self.mismatch > .004) {                        // leftover wisps are stretched out, or one pure colour; stars aren't
+    { const near = rad => { const v = []; for (let k = 0; k < 16; k++) { const X = Math.round(cx + rad * Math.cos(k * .3927)), Y = Math.round(cy + rad * Math.sin(k * .3927)); v.push(Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2))); } v.sort((p, r) => p - r); return v[8]; }, core = (q > .85 ? 14 : q > .45 ? 9 : 5) * Math.max(1, sc);
+      if (near(core) > (B ? .5 : .6) * now) continue;
+      if (!B || self.mismatch > .004) {                        // leftover wisps are stretched out, or one pure colour; stars aren't
         let long = 0; for (let k = 0; k < 8; k++) { const f = t => { const X = Math.round(cx + core * Math.cos(t)), Y = Math.round(cy + core * Math.sin(t)); return Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2)); }; long = Math.max(long, Math.min(f(k * .3927), f(k * .3927 + Math.PI))); }
         let lo = 0, hi = 0; const sum = [0, 0, 0]; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) for (let c = 0; c < 3; c++) sum[c] += at(x+a, y+b, c); lo = Math.min(...sum); hi = Math.max(...sum);
-        if (long > .4 * now || lo < .3 * hi || near(core * .6) > .6 * now) continue;
-      } while (R > 8 && near(.6 * R) > .12 * now) R = Math.round(R * .7); }
+        if (long > (B ? .4 : .6) * now || lo < (B ? .3 : .22) * hi || near(core * .6) > (B ? .6 : .75) * now) continue;
+      } while (B && R > 8 && near(.6 * R) > .12 * now) R = Math.round(R * .7); }
     if (R && k < 1200) {
       const N = 2 * R + 1; if (ax + N + 2 > AW) { ax = 0; ay += ah + 2; ah = 0; }
       if (ay + N + 2 < AW) {
@@ -2202,7 +2203,8 @@ function words(c, u, W, H, k) {
   const s = Math.min(W, H) / 1080, sec = u * P.len, end = P.len, font = (px, w = 500) => c.font = `${w} ${px * s}px system-ui,-apple-system,"Segoe UI",sans-serif`;
   const txt = (m, x, y, a, al) => { if (a <= 0 || !m) return; c.globalAlpha = a; c.textAlign = al || "center"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 12 * s; c.fillStyle = "#fff"; c.fillText(m, x, y, W * .9); c.globalAlpha = 1; c.shadowBlur = 0; };
   font(54, 600); txt($("title").value, W / 2, H > W ? H * .82 : H - 110 * s, sm(.4, 1.2, sec) * (1 - sm(3.6, 4.6, sec)));
-  font(22); txt($("credit").value, W - 34 * s, H - 30 * s, .7, "right");
+  font(22); const by = $("credit").value.trim(); txt(by && !/^(©|\(c\)|photo|image|by )/i.test(by) ? "Photo: " + by : by, W - 34 * s, H - 30 * s, .75, "right");
+  if ($("brand").checked) { font(20); txt("Made with Lightframe Astro · lightframeastro.app", 34 * s, H - (by && H > W ? 62 : 30) * s, .6, "left"); }
   const lab = (p, m, a) => { if (!p || !m || a <= 0) return; const z = Zb(), x = (p.x - .5), y = (p.y - .5) * D.h / D.w, Z = through() && p === A ? near() : z; if (Z - k.c[2] < .1) return; const sx = (x * Z - k.c[0]) / (Z - k.c[2]) - k.sh[0], sy = (y * Z - k.c[1]) / (Z - k.c[2]) - k.sh[1], C = Math.cos(k.roll), S = Math.sin(k.roll);
     const X = (C * sx - S * sy) / k.hx, Y = (S * sx + C * sy) / k.hy, R = Math.min(.75, p.r * Z / (Z - k.c[2]) / k.hy), [l1, l2] = m.split("|"), low = H > W ? .5 : $("title").value ? .62 : .84, below = p === A || H <= W;   // in tall videos the finish label sits above its object
     const px = W / 2 * (1 + clamp(X, -.6, .6)), f = H > W ? 1.45 : 1, py = H / 2 * (1 + (below ? Math.min(low, Y + R) : clamp(Y - R, -.7, .4))) + (below ? 34 : l2 ? -62 : -20) * f * s; font(34 * f, 600); txt(l1.trim(), px, py, a); if (l2) { font(27 * f); txt(l2.trim(), px, py + 38 * f * s, a); } };
@@ -2237,7 +2239,8 @@ function setType(k, fresh) { type = k; const { name, note, ...d } = TYPES[k]; P 
 for (const [k, , a, b] of SL) { const f = (v, done) => { if (!Number.isFinite(v)) return; v = clamp(v, a, b); P[k] = v; $("s_" + k).value = v; if (done) $("n_" + k).value = v; store.set(type, P); if (["zoom", "pass", "thick", "relief"].includes(k)) build(); redraw(); };
   $("s_" + k).oninput = e => f(+e.target.value, true); $("n_" + k).onchange = e => f(e.target.value === "" ? P[k] : +e.target.value, true); }
 $("type").onchange = e => { setType(e.target.value); if (D) { t = 0; play(true); } }; $("reset").onclick = () => { store.set(type, null); setType(type, true); }; $("shuffle").onclick = () => { seed = Math.random() * 1e9 | 0; build(); redraw(); };
-$("move").onchange = redraw; $("size").onchange = () => { build(); redraw(); }; for (const i of ["title", "labA", "labB", "credit"]) $(i).oninput = redraw;
+$("move").onchange = redraw; $("size").onchange = () => { build(); redraw(); }; for (const i of ["title", "labA", "labB"]) $(i).oninput = redraw;
+$("credit").value = store.get("by") || ""; $("credit").oninput = () => { store.set("by", $("credit").value); redraw(); }; $("brand").checked = store.get("brand") !== 0; $("brand").onchange = () => { store.set("brand", $("brand").checked ? 1 : 0); redraw(); };
 
 // ---------- loading ----------
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
