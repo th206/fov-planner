@@ -77,7 +77,8 @@
   <div class="row"><label for="size">Shape</label><select id="size"><option value="1920x1080">Wide, 1920 × 1080</option><option value="1080x1920">Vertical, 1080 × 1920</option><option value="1080x1350">Portrait, 1080 × 1350</option><option value="1080x1080">Square, 1080 × 1080</option><option value="3840x2160">Wide 4K, 3840 × 2160</option></select></div>
   <div class="row"><label for="fps">Frames a second</label><select id="fps"><option>30</option><option>60</option></select></div>
   <div class="btns"><button id="save" class="primary" disabled>Save MP4</button><button id="stop" hidden>Cancel</button></div>
-  <div class="note">Keep this tab in front while saving. The video has no sound.</div>
+  <progress id="sprog" max="1" value="0" hidden></progress><div id="smsg" class="note" role="status" style="color:var(--fg)" hidden></div>
+  <div class="note">Saved to your Downloads folder as flythrough.mp4. Keep the computer awake while it works. The video has no sound.</div>
 
   <details><summary>What is real and what isn't</summary><div class="note"><p>The stars, their colours and their starting places come from your picture. Their <b>distances are made up</b>, so this is an artistic flight, not a measured 3D map. Say so when you share it.</p></div></details>
   <details><summary>Tips</summary><div class="note"><p>Use the final stretched picture, not a linear one. Crop away stacking edges first.</p><p>If nebula knots fly off as if they were stars, add a starless version (StarXTerminator or StarNet) with exactly the same crop, or lower “Find faint stars”.</p><p>Use “Mark the object” and drag from the middle of the object to its edge.</p></div></details>
@@ -2279,27 +2280,41 @@ $("sample").onclick = () => { if (busy) return; const c = canvasOf(1920, 1280), 
   pic = c; less = null; setType("nebula"); run(); };
 
 // ---------- saving ----------
-let cancel = false; $("stop").onclick = () => cancel = true;
-$("save").onclick = async () => {
-  if (!D || busy) return; if (!window.VideoEncoder) return say("This browser can't make videos. Use a current Chrome, Edge or Safari, opened from the website or as a file on a computer.", true);
-  play(false); pick(null); const [W, H] = dims(), fps = +$("fps").value, n = Math.round(P.len * fps), rate = Math.round(W * H * (fps > 30 ? 60 : 40) * .3);
-  busy = true; cancel = false; $("save").disabled = true; $("stop").hidden = false; $("prog").hidden = false; const c = canvasOf(W, H), x = c.getContext("2d"); let enc, wrong = null;
+let cancel = false, blobURL = null; $("stop").onclick = () => { cancel = true; ssay("Stopping…"); };
+const ssay = (m, bad) => { $("smsg").hidden = !m; $("smsg").textContent = m || ""; $("smsg").style.color = bad ? "#ff9c9c" : ""; };
+const chan = new MessageChannel(), waiting = []; chan.port1.onmessage = () => waiting.shift()?.(); const breathe = () => new Promise(r => { waiting.push(r); chan.port2.postMessage(0); });      // unlike a timer, this isn't slowed down in a background tab
+const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no("stall"), ms))]);
+async function encodeWith(cfg, kind, W, H, fps, n, c, x) {
+  let wrong = null, last = performance.now(), lost = false; const gone = e => { lost = true; }; glc.addEventListener("webglcontextlost", gone);
+  const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: kind, width: W, height: H, frameRate: fps }, fastStart: "in-memory" });
+  const enc = new VideoEncoder({ output: (k, m) => { last = performance.now(); mux.addVideoChunk(k, m); }, error: e => wrong = e });
   try {
-    let cfg = null, kind; for (const [codec, m] of [["avc1.640034","avc"],["avc1.640033","avc"],["avc1.64002a","avc"],["avc1.4d0034","avc"],["avc1.42002a","avc"],["hvc1.1.6.L153.B0","hevc"],["vp09.00.51.08","vp9"]]) { const q = { codec, width: W, height: H, bitrate: rate, framerate: fps }; if (m === "avc") q.avc = { format: "avc" }; try { if ((await VideoEncoder.isConfigSupported(q)).supported) { cfg = q; kind = m; break; } } catch {} }
-    if (!cfg) throw Error("this browser can't make a video of that size. Try 1920 × 1080, or another browser");
-    const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: kind, width: W, height: H, frameRate: fps }, fastStart: "in-memory" });
-    enc = new VideoEncoder({ output: (k, m) => mux.addVideoChunk(k, m), error: e => wrong = e }); enc.configure(cfg);
+    enc.configure(cfg);
     for (let i = 0; i < n; i++) {
-      if (cancel) throw "stop"; if (wrong) throw wrong; draw($("move").value === "in" ? i / (n - 1) : i / n, W, H, x);
+      if (cancel) throw "cancel"; if (wrong) throw wrong; if (lost || gl.isContextLost()) throw "lost";
+      draw($("move").value === "in" ? i / (n - 1) : i / n, W, H, x);
       const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: i % (2 * fps) === 0 }); f.close();
-      while (enc.encodeQueueSize > 4 && !wrong) await new Promise(r => setTimeout(r, 2));
-      if (i % 5 === 0) { $("prog").value = i / n; say(`Saving: ${Math.round(100 * i / n)}%`); if (i % 15 === 0) { cv.width = W / 2; cv.height = H / 2; cx.drawImage(c, 0, 0, W / 2, H / 2); } await new Promise(r => setTimeout(r, 0)); }
+      let since = performance.now(); while (enc.encodeQueueSize > 4) { if (cancel) throw "cancel"; if (wrong) throw wrong; if (performance.now() - Math.max(last, since) > 15000) throw "stall"; await breathe(); }
+      if (i % 5 === 0) { $("sprog").value = i / n; ssay(`Saving: ${Math.round(100 * i / n)}%`); if (i % 15 === 0) { cv.width = W / 2; cv.height = H / 2; cx.drawImage(c, 0, 0, W / 2, H / 2); } await breathe(); if (i % 15 === 0 && !document.hidden) await Promise.race([new Promise(r => requestAnimationFrame(r)), new Promise(r => setTimeout(r, 100))]); }      // let the page redraw and notice clicks
     }
-    await enc.flush(); if (wrong) throw wrong; mux.finalize(); const b = new Blob([mux.target.buffer], { type: "video/mp4" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "flythrough.mp4"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-    say(`Saved flythrough.mp4 (${(b.size / 1e6).toFixed(0)} MB). It's in your downloads.`);
-  } catch (e) { e === "stop" ? say("Cancelled.") : say("The video couldn't be saved: " + (e.message || e) + ".", true); }
-  finally { try { if (enc && enc.state !== "closed") enc.close(); } catch {} busy = false; $("save").disabled = false; $("stop").hidden = true; $("prog").hidden = true; paint(); }
+    ssay("Finishing…"); await limit(enc.flush(), 30000); if (cancel) throw "cancel"; if (wrong) throw wrong; mux.finalize(); return new Blob([mux.target.buffer], { type: "video/mp4" });
+  } finally { glc.removeEventListener("webglcontextlost", gone); try { if (enc.state !== "closed") enc.close(); } catch {} }
+}
+$("save").onclick = async () => {
+  if (!D || busy) return; if (!window.VideoEncoder) return ssay("This browser can't make videos. Use a current Chrome, Edge or Safari on a computer.", true);
+  play(false); pick(null); const [W, H] = dims(), fps = +$("fps").value, n = Math.round(P.len * fps), rate = Math.round(W * H * (fps > 30 ? 60 : 40) * .3);
+  busy = true; cancel = false; $("save").disabled = true; $("stop").hidden = false; $("sprog").hidden = false; $("sprog").value = 0; ssay("Starting…"); const c = canvasOf(W, H), x = c.getContext("2d"); let wake = null; try { wake = await navigator.wakeLock.request("screen"); } catch {}
+  try {
+    const ways = []; for (const hw of ["no-preference", "prefer-software"]) for (const [codec, m] of [["avc1.640034","avc"],["avc1.640033","avc"],["avc1.64002a","avc"],["avc1.4d0034","avc"],["avc1.42002a","avc"],["hvc1.1.6.L153.B0","hevc"],["vp09.00.51.08","vp9"]]) { const q = { codec, width: W, height: H, bitrate: rate, framerate: fps, hardwareAcceleration: hw }; if (m === "avc") q.avc = { format: "avc" }; try { if ((await limit(VideoEncoder.isConfigSupported(q), 4000)).supported) { ways.push([q, m]); break; } } catch {} }
+    if (!ways.length) throw Error("this browser can't make a video of that size. Try 1920 × 1080, or another browser"); let b = null, why;
+    for (const [q, m] of ways.concat([ways.at(-1)])) { try { b = await encodeWith(q, m, W, H, fps, n, c, x); break; } catch (e) { if (e === "cancel" || e === "lost") throw e; why = e; ssay("That got stuck. Trying again another way…"); await breathe(); } }
+    if (!b) throw why;
+    if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); const a = document.createElement("a"); a.href = blobURL; a.download = "flythrough.mp4"; a.textContent = "save it again"; a.style.color = "var(--accent)"; a.click();
+    ssay(`Done: flythrough.mp4 (${(b.size / 1e6).toFixed(0)} MB) is in your Downloads folder. Not there? You can `); $("smsg").append(a, ".");
+  } catch (e) { e === "cancel" ? ssay("Cancelled. Nothing was saved.") : e === "lost" ? ssay("The graphics were interrupted, probably because the computer slept. Reload this page and try again.", true) : e === "stall" ? ssay("The browser's video maker stopped responding. Reload the page, or try Chrome.", true) : ssay("The video couldn't be saved: " + (e.message || e) + ".", true); }
+  finally { wake?.release().catch(() => {}); busy = false; $("save").disabled = false; $("stop").hidden = true; $("sprog").hidden = true; paint(); }
 };
+addEventListener("beforeunload", e => { if (busy) e.preventDefault(); });
 setType(TYPES[store.get("type")] ? store.get("type") : "cluster");
 }
 </script>
