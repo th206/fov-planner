@@ -67,8 +67,8 @@
 
   <h2>4. Text (optional)</h2>
   <div class="row"><label for="title">Title</label><input type="text" id="title" maxlength="80"></div>
-  <div class="row"><label for="labA">Object label</label><input type="text" id="labA" maxlength="90"></div>
-  <div class="row"><label for="labB">Finish label</label><input type="text" id="labB" maxlength="90"></div>
+  <div class="row"><label for="labA">Object label</label><input type="text" id="labA" maxlength="200"></div>
+  <div class="row"><label for="labB">Finish label</label><input type="text" id="labB" maxlength="200"></div>
   <div class="note">For a second line, type | between them: M35 | 2,800 light-years</div>
   <div class="row"><label for="credit">Photo by</label><input type="text" id="credit" maxlength="80" placeholder="your name"></div>
   <div class="row"><input type="checkbox" id="brand" checked style="width:18px;height:18px;accent-color:var(--accent)"><label for="brand" style="flex:1">Show “Made with Lightframe Astro”</label></div>
@@ -96,13 +96,24 @@ function analyse({ A, B, w, h, sens }) {
     for (let i = w; i < n - w; i++) O[i] = a * (T[i-w] + T[i+w]) + b * T[i]; return O; };
   const noise = V => { const s = []; for (let i = 2; i < n; i += 37) s.push(Math.abs(V[i] - V[i-1])); s.sort((p, q) => p - q); return 1.05 * s[s.length >> 1] + 1e-4; };
 
+  // Bright stars are often burnt out into flat white discs, which have no single brightest pixel. Find those by shape: round, white all through, and not too big.
+  const discsOf = U => { const seen = new Uint8Array(n), out = [], big = .03 * w; for (let s = 0; s < n; s++) { if (seen[s] || U[s] < .88) continue;
+      const px = [s]; seen[s] = 1; for (let k = 0; k < px.length; k++) { const i = px[k], x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !seen[j] && U[j] >= .88) { seen[j] = 1; px.push(j); } }
+      if (px.length < 12 || px.length > 4 * big * big * 3.2) continue; const own = new Set(px), edge = px.filter(i => !(own.has(i-1) && own.has(i+1) && own.has(i-w) && own.has(i+w))).map(i => [i % w, i / w | 0]); let left = px.map(i => [i % w, i / w | 0]); const all = left.length;
+      for (let t = 0; t < 4 && left.length > .15 * all; t++) { let b = -1, c; const step = Math.max(1, left.length / 400 | 0); for (let k = 0; k < left.length; k += step) { const [x, y] = left[k]; let d = 1e9; for (const [a, e] of edge) { const q = (a - x) ** 2 + (e - y) ** 2; if (q < d) d = q; } if (d > b) { b = d; c = [x, y]; } }      // the roundest middle first, so touching pairs are split
+        const r = Math.sqrt(b) + .7, near = left.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) < 1.35 * r); left = left.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) >= 1.35 * r); if (r < 1.9 || r > big || (t && r < 2.5)) break; if (near.length > 5 * r * r) continue;
+        const x = near.reduce((s, p) => s + p[0], 0) / near.length, y = near.reduce((s, p) => s + p[1], 0) / near.length; out.push({ x, y, r: Math.max(r, Math.sqrt(near.length / Math.PI)) }); } } return out; };
+  const mean = (P, st, k) => { const U = new Float32Array(n); for (let i = 0; i < n; i++) U[i] = (P[st*i] + P[st*i+1] + P[st*i+2]) * k / 3; return U; }; let discs = [];
   post("Separating stars from the background", .05);
   if (B) {                                                     // a starless picture was given: the difference is the stars
     for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { const a = A[4*i+c] / 255, b = B[4*i+c] / 255; S[3*i+c] = (a - b) / Math.max(.05, 1 - b); } bg[4*i+3] = 255; }
     // If the two pictures were stretched differently, nebula is left in the difference. Keep only what is small and sharp as stars; the rest goes back to the background.
-    const K = Math.max(6, Math.round(w / 260)), gw = Math.ceil(w / K), gh = Math.ceil(h / K); let off = 0;
+    discs = discsOf(mean(S, 3, 1)); const K = Math.max(6, Math.round(w / 260)), gw = Math.ceil(w / K), gh = Math.ceil(h / K); let off = 0;
     for (let c = 0; c < 3; c++) {
       let g = new Float32Array(gw * gh); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const v = []; for (let y = j * K; y < Math.min(h, (j + 1) * K); y += 2) for (let x = i * K; x < Math.min(w, (i + 1) * K); x += 2) v.push(S[3*(y*w+x)+c]); v.sort((p, q) => p - q); g[j*gw+i] = v[v.length * .25 | 0]; }
+      // big stars and their glow are wider than this grid's reach, so read the background around them, not on them
+      for (const d of discs) { const R = (3.5 * d.r + K) / K, X = d.x / K, Y = d.y / K; for (let y = Math.max(0, Y - R | 0); y <= Math.min(gh - 1, Y + R); y++) for (let x = Math.max(0, X - R | 0); x <= Math.min(gw - 1, X + R); x++) if (Math.hypot(x + .5 - X, y + .5 - Y) < R) g[y*gw+x] = NaN; }
+      for (let more = true, t = 0; more && t < 99; t++) { more = false; const o = g.slice(); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { if (g[y*gw+x] === g[y*gw+x]) continue; let s = 0, n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b, v = X < 0 || Y < 0 || X >= gw || Y >= gh ? NaN : g[Y*gw+X]; if (v === v) { s += v; n++; } } if (n) o[y*gw+x] = s / n; else more = true; } g = o; } for (let i = 0; i < g.length; i++) if (g[i] !== g[i]) g[i] = 0;
       const pass = (f, R) => { const o = new Float32Array(g.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let m = g[y*gw+x]; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const X = x + a, Y = y + b; if (a * a + b * b <= R * R + 1 && X >= 0 && Y >= 0 && X < gw && Y < gh) m = f(m, g[Y*gw+X]); } o[y*gw+x] = m; } g = o; };
       pass(Math.min, 3); pass(Math.max, 3);
       for (let k = 0; k < 2; k++) { const o = new Float32Array(g.length); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < gw && Y < gh) { s += g[Y*gw+X]; n++; } } o[y*gw+x] = s / n; } g = o; }
@@ -116,12 +127,16 @@ function analyse({ A, B, w, h, sens }) {
     const V = smooth(L), sd = noise(V), pk = peaksOf(V, .04).sort((p, q) => V[q] - V[p]), M = new Float32Array(n), sc = Math.max(1, w / 1920);
     const RG = Array.from({ length: 200 }, (_, r) => { const k = Math.max(8, Math.min(32, r * 3)); return Array.from({ length: k }, (_, j) => [Math.round(r * Math.cos(6.2832 * j / k)), Math.round(r * Math.sin(6.2832 * j / k))]); });
     const ring = (x, y, r) => { const v = []; for (const [a, b] of RG[r]) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) v.push(V[Y*w+X]); } v.sort((p, q) => p - q); return v[v.length >> 1] || 0; };
+    discs = discsOf(mean(A, 4, 1 / 255)).filter(d => { const r = Math.min(199, Math.round(2.2 * d.r + 3)); return ring(Math.round(d.x), Math.round(d.y), r) < .9; });
+    const hole = (x, y, r) => { const R = Math.ceil(r); x = Math.round(x); y = Math.round(y); for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const X = x + dx, Y = y + dy, d = Math.hypot(dx, dy); if (d < r && X >= 0 && Y >= 0 && X < w && Y < h) { const j = Y * w + X, k = Math.min(1, (r - d) / (.25 * r) + .1); if (k > M[j]) M[j] = k; } } };
+    for (const d of discs) { const X = Math.round(d.x), Y = Math.round(d.y), top = Math.min(150, Math.round(Math.max(55 * sc, 4 * d.r))), con = 1 - ring(X, Y, top); let r = Math.round(d.r + 1), last = ring(X, Y, r);      // follow the glow out until it stops falling
+      while (r < top) { const m = ring(X, Y, r + 1); if (last - m < .003 * con && 1 - m > .8 * con) break; last = Math.min(last, m); r++; } hole(d.x, d.y, d.R = Math.min(top * 1.3, r * 1.45 + 1.5)); }
     for (const i of pk) {
+      if (discs.some(d => Math.hypot(i % w - d.x, (i / w | 0) - d.y) < 1.25 * d.r + 2)) continue;
       const x = i % w, y = i / w | 0, v = V[i], max = Math.round((v > .85 ? 55 : v > .5 ? 22 : 7) * sc), far = ring(x, y, max), con = v - far; let last = ring(x, y, 2), r = 2;
       if (v - last < Math.max(5 * sd, .1 * v) && !(v > .5 && v - ring(x, y, Math.round(7 * sc)) > .25 * v)) continue;      // not sharp enough to be a star
       while (r < max) { const m = ring(x, y, r + 1); if (last - m < (v > .6 ? .003 : .015) * con && v - m > (v > .6 ? .8 : .4) * con) break; last = Math.min(last, m); r++; }
-      r = Math.min(max * 1.3, r + 1.5 + r * (v > .6 ? .45 : .2)); const R = Math.ceil(r);
-      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const X = x + dx, Y = y + dy, d = Math.hypot(dx, dy); if (d < r && X >= 0 && Y >= 0 && X < w && Y < h) { const j = Y * w + X, k = Math.min(1, (r - d) / (.25 * r) + .1); if (k > M[j]) M[j] = k; } }
+      hole(x, y, Math.min(max * 1.3, r + 1.5 + r * (v > .6 ? .45 : .2)));
     }
     // fill the holes smoothly from what surrounds them, coarse to fine
     const lev = []; { const f = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const k = M[i] > 0 ? 0 : 1; for (let c = 0; c < 3; c++) f[4*i+c] = A[4*i+c] * k; f[4*i+3] = k; } lev.push({ f, w, h }); }
@@ -134,7 +149,7 @@ function analyse({ A, B, w, h, sens }) {
   post("Finding stars", .3);
   for (let i = 0; i < n; i++) L[i] = Math.max(S[3*i], S[3*i+1], S[3*i+2]);
   const V = smooth(L), sd = noise(V), thr = Math.max(.012 + .09 * (1 - sens) ** 2, 4 * sd);
-  let pk = peaksOf(V, thr); const MAX = 45000; pk = Array.from(Float64Array.from(pk, i => i)).sort((p, q) => V[q] - V[p]).slice(0, MAX);
+  let pk = peaksOf(V, thr); const MAX = 45000; pk = Array.from(Float64Array.from(pk, i => i)).sort((p, q) => V[q] - V[p]).filter(i => !discs.some(d => Math.hypot(i % w - d.x, (i / w | 0) - d.y) < 1.25 * d.r + 2)).slice(0, MAX); discs.sort((a, b) => b.r - a.r); pk = [...discs, ...pk];
   const G = 24, gw = Math.ceil(w / G) + 1, dens = new Uint16Array(gw * (Math.ceil(h / G) + 1)); for (const i of pk) dens[(i / w / G | 0) * gw + ((i % w) / G | 0)]++;
   // peel stars off, brightest first, so a faint star next to a bright one doesn't take its glow along
   const T = S, AW = 4096, atlas = new Uint8ClampedArray(AW * AW), RGB = [atlas]; let ax = 0, ay = 0, ah = 0; const tex = new Uint8Array(AW * AW * 4);
@@ -143,11 +158,11 @@ function analyse({ A, B, w, h, sens }) {
   const out = []; let k = 0;
   for (const i of pk) {
     if (++k % 1500 === 0) post("Cutting out stars", .35 + .6 * k / pk.length);
-    const x = i % w, y = i / w | 0, q = V[i], now = Math.max(T[3*i], T[3*i+1], T[3*i+2]); if (now < (q > .2 ? .85 : .55) * L[i] || now < thr * .8) continue;
+    const big = typeof i === "object" ? i : null, x = big ? Math.round(big.x) : i % w, y = big ? Math.round(big.y) : i / w | 0, q = big ? 1 + big.r / w : V[i], now = big ? 1 : Math.max(T[3*i], T[3*i+1], T[3*i+2]); if (big); else if (now < (q > .2 ? .85 : .55) * L[i] || now < thr * .8) continue;
     let sx = 0, sy = 0, sw = 1e-6; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = Math.max(at(x+dx, y+dy, 0), at(x+dx, y+dy, 1), at(x+dx, y+dy, 2)); sx += v * dx; sy += v * dy; sw += v; }
-    let cx = x + sx / sw, cy = y + sy / sw; const crowd = dens[(y / G | 0) * gw + (x / G | 0)] > 14, sc = w / 1920;
+    let cx = big ? big.x : x + sx / sw, cy = big ? big.y : y + sy / sw; const crowd = dens[(y / G | 0) * gw + (x / G | 0)] > 14, sc = w / 1920;
     let R = q > .85 ? 80 : q > .7 ? 45 : q > .45 ? 22 : q > .24 ? 11 : 0; if (crowd && q < .8) R = 0; R = Math.round(R * sc);
-    { const near = rad => { const v = []; for (let k = 0; k < 16; k++) { const X = Math.round(cx + rad * Math.cos(k * .3927)), Y = Math.round(cy + rad * Math.sin(k * .3927)); v.push(Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2))); } v.sort((p, r) => p - r); return v[8]; }, core = (q > .85 ? 14 : q > .45 ? 9 : 5) * Math.max(1, sc);
+    if (big) R = Math.ceil(Math.max(big.R || 0, big.r > 3 * sc ? 80 * sc : 45 * sc, Math.min(150 * sc, 5 * big.r))); else { const near = rad => { const v = []; for (let k = 0; k < 16; k++) { const X = Math.round(cx + rad * Math.cos(k * .3927)), Y = Math.round(cy + rad * Math.sin(k * .3927)); v.push(Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2))); } v.sort((p, r) => p - r); return v[8]; }, core = (q > .85 ? 14 : q > .45 ? 9 : 5) * Math.max(1, sc);
       if (near(core) > (B ? .5 : .6) * now) continue;
       if (!B || self.mismatch > .004) {                        // leftover wisps are stretched out, or one pure colour; stars aren't
         let long = 0; for (let k = 0; k < 8; k++) { const f = t => { const X = Math.round(cx + core * Math.cos(t)), Y = Math.round(cy + core * Math.sin(t)); return Math.max(at(X, Y, 0), at(X, Y, 1), at(X, Y, 2)); }; long = Math.max(long, Math.min(f(k * .3927), f(k * .3927 + Math.PI))); }
@@ -2095,13 +2110,14 @@ const $ = id => document.getElementById(id), cv = $("cv"), cx = cv.getContext("2
 const T = 2.2;                                      // how far the camera travels; every depth is in these units
 // ---------- presets: change these to taste ----------
 const TYPES = {
-  cluster:  { name: "Open star cluster",      note: "With a finish point, flies through the cluster and on to the finish. Without one, flies up to the cluster and stops there.", len: 17, zoom: 1.8, pass: 35, thick: 30, relief: 0,  roll: -7, bright: 100, size: 100, streak: 35 },
-  nebula:   { name: "Nebula",                 note: "Glides past the stars into the nebula, whose bright parts stand out in depth.",     len: 16, zoom: 2.0, pass: 45, thick: 0,  relief: 45, roll: 5,  bright: 90,  size: 95,  streak: 20 },
-  galaxy:   { name: "Galaxy",                 note: "The galaxy stays far away while the Milky Way's stars pass by. Bright spots inside the marked circle stay with it.", len: 15, zoom: 2.4, pass: 60, thick: 0, relief: 0, roll: 4, bright: 90, size: 95, streak: 20 },
-  globular: { name: "Globular cluster",       note: "Heads for the cluster, which opens up as a ball of stars.",                          len: 16, zoom: 3.0, pass: 50, thick: 45, relief: 0,  roll: 8,  bright: 95,  size: 90,  streak: 20 },
-  field:    { name: "Milky Way or wide field", note: "Every star gets its own distance.",                                                len: 16, zoom: 1.7, pass: 45, thick: 0,  relief: 25, roll: -5, bright: 95,  size: 95,  streak: 40 },
+  cluster:  { name: "Open star cluster",      note: "With a finish point, flies through the cluster and on to the finish. Without one, flies up to the cluster and stops there.", len: 17, zoom: 1.8, pass: 35, thick: 30, relief: 0,  roll: -7, bright: 100, size: 100, streak: 35, keep: 0 },
+  nebula:   { name: "Nebula",                 note: "Glides past the stars into the nebula, whose bright parts stand out in depth.",     len: 16, zoom: 2.0, pass: 45, thick: 0,  relief: 45, roll: 5,  bright: 90,  size: 95,  streak: 20, keep: 0 },
+  lit:      { name: "Stars wrapped in nebula (Pleiades)", note: "Glides up to the cluster. Its bright stars stay with the nebula they light up, and only the smaller stars pass by.", len: 16, zoom: 1.4, pass: 45, thick: 0, relief: 25, roll: 5, bright: 100, size: 100, streak: 20, keep: 20 },
+  galaxy:   { name: "Galaxy",                 note: "The galaxy stays far away while the Milky Way's stars pass by. Bright spots inside the marked circle stay with it.", len: 15, zoom: 2.4, pass: 60, thick: 0, relief: 0, roll: 4, bright: 90, size: 95, streak: 20, keep: 0 },
+  globular: { name: "Globular cluster",       note: "Heads for the cluster, which opens up as a ball of stars.",                          len: 16, zoom: 3.0, pass: 50, thick: 45, relief: 0,  roll: 8,  bright: 95,  size: 90,  streak: 20, keep: 0 },
+  field:    { name: "Milky Way or wide field", note: "Every star gets its own distance.",                                                len: 16, zoom: 1.7, pass: 45, thick: 0,  relief: 25, roll: -5, bright: 95,  size: 95,  streak: 40, keep: 0 },
 };
-const SL = [["len","Length (s)",5,60,1],["zoom","Object zoom (×)",1.05,5,.05],["pass","Stars flying past (%)",0,100,1],["thick","Cluster depth (%)",0,100,1],["relief","Nebula depth (%)",0,100,1],["roll","Turn (°)",-45,45,1],["bright","Star brightness (%)",20,200,1],["size","Star size (%)",40,200,1],["streak","Motion streaks (%)",0,100,1]];
+const SL = [["len","Length (s)",5,60,1],["zoom","Object zoom (×)",1.05,5,.05],["pass","Stars flying past (%)",0,100,1],["thick","Cluster depth (%)",0,100,1],["relief","Nebula depth (%)",0,100,1],["keep","Bright stars that stay",0,60,1],["roll","Turn (°)",-45,45,1],["bright","Star brightness (%)",20,200,1],["size","Star size (%)",40,200,1],["streak","Motion streaks (%)",0,100,1]];
 $("type").innerHTML = Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join("");
 $("sliders").innerHTML = SL.map(([k, n, a, b, s]) => `<div class="row" id="r_${k}"><label for="s_${k}">${n}</label><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}"><input type="number" id="n_${k}" min="${a}" max="${b}" step="${s}" aria-label="${n}"></div>`).join("");
 let type = "cluster", P = {}, seed = 7, A = null, B = null, D = null, pic = null, less = null, t = 0, playing = false, picking = null, busy = false, last = 0, job = 0;
@@ -2155,11 +2171,12 @@ function build() {
   gl.bindVertexArray(bgV); gl.bindBuffer(gl.ARRAY_BUFFER, bgV.b ||= gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bgV.i ||= gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix), gl.STATIC_DRAW); nBg = ix.length;
-  const inside = (c, x, y) => c ? Math.hypot(x - c.x * w, y - c.y * h) / (c.r * w) : 9, gauss = () => (r() + r() + r() + r() - 2) * .87, far = Zb();
+  const inside = (c, x, y) => c ? Math.hypot(x - c.x * w, y - c.y * h) / (c.r * w) : 9, gauss = () => (r() + r() + r() + r() - 2) * .87, far = Zb(), qs = []; for (let k = 2; k < stars.length; k += 12) qs.push(stars[k]); const hold = P.keep ? qs.sort((a, b) => b - a)[Math.min(P.keep, qs.length) - 1] : 9;
   for (let k = 0; k < stars.length; k += 12) {
     const x = stars[k], y = stars[k+1], q = stars[k+2], a = inside(A, x, y), b = inside(B, x, y), back = bgZ(x, y); let z, stick = 0;
     const p = clamp(P.pass / 100 * (q > .45 ? 1.35 : q > .2 ? 1.1 : .9), 0, 1), free = () => r() < p ? .12 + (T - .1) * Math.sqrt(r()) : T * 1.06 * Math.pow(Math.max(1.05, far * .97 / (T * 1.06)), r());
-    if (b < 1 && r() < 1.25 - b * b) { z = back; stick = 1; }
+    if (q >= hold) { z = back; stick = 1; }
+    else if (b < 1 && r() < 1.25 - b * b) { z = back; stick = 1; }
     else if (through() && a < 1 && r() < 1.3 - a * a) z = Math.max(.3, near() + 1.1 * P.thick / 100 * gauss());
     else if ((type === "globular" || type === "cluster") && a < 1 && r() < 1.3 - a * a) { z = back + (far - T) * .85 * P.thick / 100 * gauss() * Math.min(1, .25 + a); stick = 1; }
     else if (type === "galaxy" && a < 1 && (q < .75 || a < .3)) { z = back; stick = 1; }
@@ -2202,7 +2219,8 @@ function draw(u, W, H, ctx) {
 }
 function words(c, u, W, H, k) {
   const s = Math.min(W, H) / 1080, sec = u * P.len, end = P.len, font = (px, w = 500) => c.font = `${w} ${px * s}px system-ui,-apple-system,"Segoe UI",sans-serif`;
-  const txt = (m, x, y, a, al) => { if (a <= 0 || !m) return; c.globalAlpha = a; c.textAlign = al || "center"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 12 * s; c.fillStyle = "#fff"; c.fillText(m, x, y, W * .9); c.globalAlpha = 1; c.shadowBlur = 0; };
+  const txt = (m, x, y, a, al) => { if (a <= 0 || !m) return; c.globalAlpha = a; c.textAlign = al || "center"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 12 * s; c.fillStyle = "#fff"; const hw = Math.min(W * .9, c.measureText(m).width) / 2 + .03 * W; if (!al) x = clamp(x, hw, W - hw); c.fillText(m, x, y, W * .9);      // keep long labels inside the picture
+    c.globalAlpha = 1; c.shadowBlur = 0; };
   font(54, 600); txt($("title").value, W / 2, H > W ? H * .82 : H - 110 * s, sm(.4, 1.2, sec) * (1 - sm(3.6, 4.6, sec)));
   font(22); const by = $("credit").value.trim(); txt(by && !/^(©|\(c\)|photo|image|by )/i.test(by) ? "Photo: " + by : by, W - 34 * s, H - 30 * s, .75, "right");
   if ($("brand").checked) { font(20); txt("Made with Lightframe Astro · lightframeastro.app", 34 * s, H - (by && H > W ? 62 : 30) * s, .6, "left"); }
@@ -2237,7 +2255,7 @@ cv.onpointerup = () => { if (!from) return; from = null; build(); pick(null); t 
 // ---------- controls ----------
 function show() { for (const [k] of SL) $("s_" + k).value = $("n_" + k).value = P[k]; $("typeNote").textContent = TYPES[type].note; $("r_thick").hidden = type !== "cluster" && type !== "globular"; }
 function setType(k, fresh) { type = k; const { name, note, ...d } = TYPES[k]; P = { ...d, ...(fresh ? {} : store.get(k)) }; $("type").value = k; store.set("type", k); show(); if (D) { if (!D.marked) { A = guess(); B = second(); $("clearB").hidden = !B; } build(); } redraw(); }
-for (const [k, , a, b] of SL) { const f = (v, done) => { if (!Number.isFinite(v)) return; v = clamp(v, a, b); P[k] = v; $("s_" + k).value = v; if (done) $("n_" + k).value = v; store.set(type, P); if (["zoom", "pass", "thick", "relief"].includes(k)) build(); redraw(); };
+for (const [k, , a, b] of SL) { const f = (v, done) => { if (!Number.isFinite(v)) return; v = clamp(v, a, b); P[k] = v; $("s_" + k).value = v; if (done) $("n_" + k).value = v; store.set(type, P); if (["zoom", "pass", "thick", "relief", "keep"].includes(k)) build(); redraw(); };
   $("s_" + k).oninput = e => f(+e.target.value, true); $("n_" + k).onchange = e => f(e.target.value === "" ? P[k] : +e.target.value, true); }
 $("type").onchange = e => { setType(e.target.value); if (D) { t = 0; play(true); } }; $("reset").onclick = () => { store.set(type, null); setType(type, true); }; $("shuffle").onclick = () => { seed = Math.random() * 1e9 | 0; build(); redraw(); };
 $("move").onchange = redraw; $("size").onchange = () => { build(); redraw(); }; for (const i of ["title", "labA", "labB"]) $(i).oninput = redraw;
@@ -2247,7 +2265,9 @@ $("credit").value = store.get("by") || ""; $("credit").oninput = () => { store.s
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 async function read(file) { let b; try { b = await createImageBitmap(file); } catch { throw Error("I couldn't open that file. Save the picture as PNG or JPG first; FITS, XISF and TIFF don't open in a browser."); } return b; }
 function fit(b, w, h) { const c = canvasOf(w, h), x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(b, 0, 0, w, h); return c; }
-function guess() { const g = D.lum, dens = type === "cluster" ? D.dens : g.v; let m = -1, at = 0; for (let j = 3; j < g.h - 3; j++) for (let i = 3; i < g.w - 3; i++) { const e = 1 - .5 * Math.hypot(i / g.w - .5, j / g.h - .5), v = dens[j*g.w+i] * e; if (v > m) { m = v; at = j * g.w + i; } } return { x: (at % g.w + .5) / g.w, y: ((at / g.w | 0) + .5) / g.h, r: type === "cluster" ? .2 : .15 }; }
+function guess() {
+  if (type === "lit") { const s = []; for (let k = 0; k < D.stars.length; k += 12) s.push([D.stars[k+2], D.stars[k] / D.w, D.stars[k+1] / D.h]); s.sort((a, b) => b[0] - a[0]); s.length = Math.min(8, s.length); if (s.length) { const m = i => { const v = s.map(q => q[i]); return (Math.min(...v) + Math.max(...v)) / 2; }; return { x: m(1), y: m(2), r: .28 }; } }      // aim at the middle of the bright stars, not at one of them
+  const g = D.lum, dens = type === "cluster" ? D.dens : g.v; let m = -1, at = 0; for (let j = 3; j < g.h - 3; j++) for (let i = 3; i < g.w - 3; i++) { const e = 1 - .5 * Math.hypot(i / g.w - .5, j / g.h - .5), v = dens[j*g.w+i] * e; if (v > m) { m = v; at = j * g.w + i; } } return { x: (at % g.w + .5) / g.w, y: ((at / g.w | 0) + .5) / g.h, r: type === "cluster" ? .2 : .15 }; }
 // a second, much denser clump of faint stars (such as NGC 2158 beside M35) makes a natural finish
 function second() { if (type !== "cluster") return null; const g = D.lum, v = D.count, md = [...v].sort((a, b) => a - b)[v.length >> 1] || 1; let m = 0, at = 0; for (let j = 4; j < g.h - 4; j++) for (let i = 4; i < g.w - 4; i++) if (Math.hypot((i + .5) / g.w - A.x, ((j + .5) / g.h - A.y) * D.h / D.w) > .2 && v[j*g.w+i] > m) { m = v[j*g.w+i]; at = j * g.w + i; } return m > 2.5 * md ? { x: (at % g.w + .5) / g.w, y: ((at / g.w | 0) + .5) / g.h, r: .085 } : null; }
 const blur = (v, w, h, n) => { for (; n--;) { const o = new Float32Array(v.length); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, k = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h) { s += v[Y*w+X]; k++; } } o[y*w+x] = s / k; } v = o; } return v; };
