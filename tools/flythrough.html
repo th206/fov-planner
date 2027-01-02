@@ -71,6 +71,7 @@
   <div class="row"><label for="labB">Finish label</label><input type="text" id="labB" maxlength="200"></div>
   <div class="note">For a second line, type | between them: M35 | 2,800 light-years</div>
   <div class="row"><label for="credit">Photo by</label><input type="text" id="credit" maxlength="80" placeholder="your name"></div>
+  <div class="row"><label for="place">Taken from</label><input type="text" id="place" maxlength="80" placeholder="town, country"></div>
   <div class="row"><input type="checkbox" id="brand" checked style="width:18px;height:18px;accent-color:var(--accent)"><label for="brand" style="flex:1">Show “Made with Lightframe Astro”</label></div>
 
   <h2>5. Save the video</h2>
@@ -2219,11 +2220,13 @@ function draw(u, W, H, ctx) {
 }
 function words(c, u, W, H, k) {
   const s = Math.min(W, H) / 1080, sec = u * P.len, end = P.len, font = (px, w = 500) => c.font = `${w} ${px * s}px system-ui,-apple-system,"Segoe UI",sans-serif`;
-  const txt = (m, x, y, a, al) => { if (a <= 0 || !m) return; c.globalAlpha = a; c.textAlign = al || "center"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 12 * s; c.fillStyle = "#fff"; const hw = Math.min(W * .9, c.measureText(m).width) / 2 + .03 * W; if (!al) x = clamp(x, hw, W - hw); c.fillText(m, x, y, W * .9);      // keep long labels inside the picture
+  const txt = (m, x, y, a, al, room = .9) => { if (a <= 0 || !m) return; c.globalAlpha = a; c.textAlign = al || "center"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = 12 * s; c.fillStyle = "#fff"; const hw = Math.min(W * .9, c.measureText(m).width) / 2 + .03 * W; if (!al) x = clamp(x, hw, W - hw); c.fillText(m, x, y, W * room);      // keep long labels inside the picture
     c.globalAlpha = 1; c.shadowBlur = 0; };
   font(54, 600); txt($("title").value, W / 2, H > W ? H * .82 : H - 110 * s, sm(.4, 1.2, sec) * (1 - sm(3.6, 4.6, sec)));
-  font(22); const by = $("credit").value.trim(); txt(by && !/^(©|\(c\)|photo|image|by )/i.test(by) ? "Photo: " + by : by, W - 34 * s, H - 30 * s, .75, "right");
-  if ($("brand").checked) { font(20); txt("Made with Lightframe Astro · lightframeastro.app", 34 * s, H - (by && H > W ? 62 : 30) * s, .6, "left"); }
+  const by = $("credit").value.trim(), place = $("place").value.trim(), tallV = H > W, room = tallV ? .9 : .5, X0 = W - 34 * s, rows = [];      // bottom right, from the bottom up: place, then name
+  if (place) rows.push([/^(taken|from|shot|location)\b/i.test(place) ? place : "Taken from " + place, 20, .65]); if (by) rows.push([!/^(©|\(c\)|photo|image|by )/i.test(by) ? "Photo: " + by : by, 22, .75]);
+  rows.forEach(([m, px, a], i) => { font(px); txt(m, X0, H - (30 + 31 * i) * s, a, "right", room); });
+  if ($("brand").checked) { font(20); txt("Made with Lightframe Astro · lightframeastro.app", 34 * s, H - (30 + (tallV ? 32 * rows.length : 0)) * s, .6, "left"); }
   const lab = (p, m, a) => { if (!p || !m || a <= 0) return; const z = Zb(), x = (p.x - .5), y = (p.y - .5) * D.h / D.w, Z = through() && p === A ? near() : z; if (Z - k.c[2] < .1) return; const sx = (x * Z - k.c[0]) / (Z - k.c[2]) - k.sh[0], sy = (y * Z - k.c[1]) / (Z - k.c[2]) - k.sh[1], C = Math.cos(k.roll), S = Math.sin(k.roll);
     const X = (C * sx - S * sy) / k.hx, Y = (S * sx + C * sy) / k.hy, R = Math.min(.75, p.r * Z / (Z - k.c[2]) / k.hy), [l1, l2] = m.split("|"), low = H > W ? .5 : $("title").value ? .62 : .84, below = p === A || H <= W;   // in tall videos the finish label sits above its object
     const px = W / 2 * (1 + clamp(X, -.6, .6)), f = H > W ? 1.45 : 1, py = H / 2 * (1 + (below ? Math.min(low, Y + R) : clamp(Y - R, -.7, .4))) + (below ? 34 : l2 ? -62 : -20) * f * s; font(34 * f, 600); txt(l1.trim(), px, py, a); if (l2) { font(27 * f); txt(l2.trim(), px, py + 38 * f * s, a); } };
@@ -2259,7 +2262,7 @@ for (const [k, , a, b] of SL) { const f = (v, done) => { if (!Number.isFinite(v)
   $("s_" + k).oninput = e => f(+e.target.value, true); $("n_" + k).onchange = e => f(e.target.value === "" ? P[k] : +e.target.value, true); }
 $("type").onchange = e => { setType(e.target.value); if (D) { t = 0; play(true); } }; $("reset").onclick = () => { store.set(type, null); setType(type, true); }; $("shuffle").onclick = () => { seed = Math.random() * 1e9 | 0; build(); redraw(); };
 $("move").onchange = redraw; $("size").onchange = () => { build(); redraw(); }; for (const i of ["title", "labA", "labB"]) $(i).oninput = redraw;
-$("credit").value = store.get("by") || ""; $("credit").oninput = () => { store.set("by", $("credit").value); redraw(); }; $("brand").checked = store.get("brand") !== 0; $("brand").onchange = () => { store.set("brand", $("brand").checked ? 1 : 0); redraw(); };
+$("credit").value = store.get("by") || ""; $("credit").oninput = () => { store.set("by", $("credit").value); redraw(); }; $("place").value = store.get("place") || ""; $("place").oninput = () => { store.set("place", $("place").value); redraw(); }; $("brand").checked = store.get("brand") !== 0; $("brand").onchange = () => { store.set("brand", $("brand").checked ? 1 : 0); redraw(); };
 
 // ---------- loading ----------
 const canvasOf = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
