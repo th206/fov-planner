@@ -2285,7 +2285,7 @@ const ssay = (m, bad) => { $("smsg").hidden = !m; $("smsg").textContent = m || "
 const chan = new MessageChannel(), waiting = []; chan.port1.onmessage = () => waiting.shift()?.(); const breathe = () => new Promise(r => { waiting.push(r); chan.port2.postMessage(0); });      // unlike a timer, this isn't slowed down in a background tab
 const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no("stall"), ms))]);
 async function encodeWith(cfg, kind, W, H, fps, n, c, x) {
-  let wrong = null, last = performance.now(), lost = false; const gone = e => { lost = true; }; glc.addEventListener("webglcontextlost", gone);
+  let wrong = null, last = performance.now(), lost = false, room = 4; const gone = e => { lost = true; }; glc.addEventListener("webglcontextlost", gone);
   const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: kind, width: W, height: H, frameRate: fps }, fastStart: "in-memory" });
   const enc = new VideoEncoder({ output: (k, m) => { last = performance.now(); mux.addVideoChunk(k, m); }, error: e => wrong = e });
   try {
@@ -2294,7 +2294,10 @@ async function encodeWith(cfg, kind, W, H, fps, n, c, x) {
       if (cancel) throw "cancel"; if (wrong) throw wrong; if (lost || gl.isContextLost()) throw "lost";
       draw($("move").value === "in" ? i / (n - 1) : i / n, W, H, x);
       const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: i % (2 * fps) === 0 }); f.close();
-      let since = performance.now(); while (enc.encodeQueueSize > 4) { if (cancel) throw "cancel"; if (wrong) throw wrong; if (performance.now() - Math.max(last, since) > 15000) throw "stall"; await breathe(); }
+      const since = performance.now(); let grew = since;
+      while (enc.encodeQueueSize > room) { if (cancel) throw "cancel"; if (wrong) throw wrong; const now = performance.now();
+        if (room < 64 && now - Math.max(last, grew) > 400) { room += 6; grew = now; }      // Safari keeps several frames back before it finishes any, so waiting for it would never end
+        if (now - Math.max(last, since) > 12000) throw "stall"; await (document.hidden ? breathe() : new Promise(r => setTimeout(r, 4))); }
       if (i % 5 === 0) { $("sprog").value = i / n; ssay(`Saving: ${Math.round(100 * i / n)}%`); if (i % 15 === 0) { cv.width = W / 2; cv.height = H / 2; cx.drawImage(c, 0, 0, W / 2, H / 2); } await breathe(); if (i % 15 === 0 && !document.hidden) await Promise.race([new Promise(r => requestAnimationFrame(r)), new Promise(r => setTimeout(r, 100))]); }      // let the page redraw and notice clicks
     }
     ssay("Finishing…"); await limit(enc.flush(), 30000); if (cancel) throw "cancel"; if (wrong) throw wrong; mux.finalize(); return new Blob([mux.target.buffer], { type: "video/mp4" });
@@ -2305,9 +2308,9 @@ $("save").onclick = async () => {
   play(false); pick(null); const [W, H] = dims(), fps = +$("fps").value, n = Math.round(P.len * fps), rate = Math.round(W * H * (fps > 30 ? 60 : 40) * .3);
   busy = true; cancel = false; $("save").disabled = true; $("stop").hidden = false; $("sprog").hidden = false; $("sprog").value = 0; ssay("Starting…"); const c = canvasOf(W, H), x = c.getContext("2d"); let wake = null; try { wake = await navigator.wakeLock.request("screen"); } catch {}
   try {
-    const ways = []; for (const hw of ["no-preference", "prefer-software"]) for (const [codec, m] of [["avc1.640034","avc"],["avc1.640033","avc"],["avc1.64002a","avc"],["avc1.4d0034","avc"],["avc1.42002a","avc"],["hvc1.1.6.L153.B0","hevc"],["vp09.00.51.08","vp9"]]) { const q = { codec, width: W, height: H, bitrate: rate, framerate: fps, hardwareAcceleration: hw }; if (m === "avc") q.avc = { format: "avc" }; try { if ((await limit(VideoEncoder.isConfigSupported(q), 4000)).supported) { ways.push([q, m]); break; } } catch {} }
+    const ways = []; for (const [hw, latencyMode] of [["no-preference", "quality"], ["no-preference", "realtime"], ["prefer-software", "quality"]]) for (const [codec, m] of [["avc1.640034","avc"],["avc1.640033","avc"],["avc1.64002a","avc"],["avc1.4d0034","avc"],["avc1.42002a","avc"],["hvc1.1.6.L153.B0","hevc"],["vp09.00.51.08","vp9"]]) { const q = { codec, width: W, height: H, bitrate: rate, framerate: fps, hardwareAcceleration: hw, latencyMode }; if (m === "avc") q.avc = { format: "avc" }; try { if ((await limit(VideoEncoder.isConfigSupported(q), 4000)).supported) { ways.push([q, m]); break; } } catch {} }
     if (!ways.length) throw Error("this browser can't make a video of that size. Try 1920 × 1080, or another browser"); let b = null, why;
-    for (const [q, m] of ways.concat([ways.at(-1)])) { try { b = await encodeWith(q, m, W, H, fps, n, c, x); break; } catch (e) { if (e === "cancel" || e === "lost") throw e; why = e; ssay("That got stuck. Trying again another way…"); await breathe(); } }
+    for (const [q, m] of ways) { try { b = await encodeWith(q, m, W, H, fps, n, c, x); break; } catch (e) { if (e === "cancel" || e === "lost") throw e; why = e; ssay("That got stuck. Trying again another way…"); await breathe(); } }
     if (!b) throw why;
     if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); const a = document.createElement("a"); a.href = blobURL; a.download = "flythrough.mp4"; a.textContent = "save it again"; a.style.color = "var(--accent)"; a.click();
     ssay(`Done: flythrough.mp4 (${(b.size / 1e6).toFixed(0)} MB) is in your Downloads folder. Not there? You can `); $("smsg").append(a, ".");
